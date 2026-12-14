@@ -1,0 +1,13 @@
+// Dữ liệu mẫu, được thêm vào bảng products khi server khởi động.
+// image: ảnh thật trong public/images. shape, pattern và color dùng để vẽ bản 3D
+// và vẽ hình thay thế khi ảnh không tải được.
+export const PRODUCTS = [
+  { id: 'binh-lam-song', name: 'Bình Men Lam Hoa Mẫu Đơn', category: 'Bình', shape: 'vase', pattern: 'lam', image: '/images/binh-lam-song.jpg', price: 890000, size: 'Cao 32 cm', stock: 12, description: 'Bình dáng thon vẽ tay hoa mẫu đơn và chim phượng bằng men lam trên nền trắng. Lòng bình tráng men kín nước.' },
+  { id: 'binh-ngoc', name: 'Bình Men Lục Phượng Hoàng', category: 'Bình', shape: 'bottle', pattern: 'solid', color: '#3f8f80', image: '/images/binh-ngoc.jpg', price: 1250000, size: 'Cao 30 cm', stock: 5, description: 'Men lục pha lam ngả xanh ngọc, kẻ chỉ vàng hình phượng hoàng. Hai quai đắp nổi hình đầu lân.' },
+  { id: 'hu-tra-lam', name: 'Hũ Trà Men Ngà Vẽ Hạc', category: 'Hũ', shape: 'jar', pattern: 'solid', color: '#e8dfc9', image: '/images/hu-tra-lam.jpg', price: 560000, size: 'Cao 14 cm, 300 g trà', stock: 20, description: 'Hũ men ngà vẽ đôi hạc bay dưới cành tùng. Nắp gỗ óc chó đậy khít, giữ trà khô lâu.' },
+  { id: 'hu-men-tro', name: 'Hũ Gốm Nâu Mộc', category: 'Hũ', shape: 'jar', pattern: 'solid', color: '#9a5a3c', image: '/images/hu-men-tro.jpg', price: 640000, size: 'Cao 18 cm', stock: 8, description: 'Hũ gốm đất nâu để mộc, không tráng men ngoài, có nắp núm tròn. Dùng đựng trà, gạo hoặc ngâm đồ.' },
+  { id: 'bat-sen', name: 'Bát Men Lam Vẽ Rồng', category: 'Bát', shape: 'bowl', pattern: 'lam', image: '/images/bat-sen.jpg', price: 320000, size: 'Đường kính 12 cm', stock: 30, description: 'Bát ăn cơm men trắng, vẽ lam đôi rồng và biểu tượng âm dương. Dùng được với lò vi sóng.' },
+  { id: 'bat-ran', name: 'Bát Men Rạn Đắp Rồng', category: 'Bát', shape: 'bowl', pattern: 'crackle', image: '/images/bat-ran.jpg', price: 280000, size: 'Đường kính 16 cm', stock: 25, description: 'Men rạn trắng ngà, thân đắp nổi rồng và mây tô màu nâu vàng. Hợp để trưng bày.' },
+  { id: 'chen-lam', name: 'Bộ Ấm Chén Gốm Nâu Đắp Rồng', category: 'Chén', shape: 'cup', pattern: 'solid', color: '#a0543a', image: '/images/chen-lam.jpg', price: 360000, size: 'Ấm 300 ml, 4 chén 60 ml', stock: 15, description: 'Một ấm và bốn chén bằng đất nâu, thân ấm đắp nổi rồng. Đất gốm giữ nhiệt tốt khi pha trà.' },
+  { id: 'chen-hoa-bien', name: 'Chén Men Hỏa Biến Xanh', category: 'Chén', shape: 'cup', pattern: 'flambe', image: '/images/chen-hoa-bien.jpg', price: 420000, size: 'Đường kính 15 cm', stock: 3, description: 'Men hỏa biến loang xanh lam như bầu trời đêm, viền miệng ngả nâu. Không có hai chiếc giống nhau.' },
+];

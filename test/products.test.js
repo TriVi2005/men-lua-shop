@@ -1,0 +1,58 @@
+import 'dotenv/config';
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { app } from '../src/app.js';
+import { initDb, pool } from '../src/db.js';
+
+before(async () => {
+  await initDb();
+});
+
+after(async () => {
+  await pool.end();
+});
+
+test('lấy danh sách sản phẩm', async () => {
+  const res = await request(app).get('/api/products');
+  assert.equal(res.status, 200);
+  assert.ok(res.body.some((p) => p.id === 'binh-lam-song'));
+  assert.equal(typeof res.body[0].price, 'number');
+});
+
+test('lọc theo loại', async () => {
+  const res = await request(app).get('/api/products').query({ category: 'Bát' });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.length > 0);
+  assert.ok(res.body.every((p) => p.category === 'Bát'));
+});
+
+test('tìm theo tên, không phân biệt hoa thường', async () => {
+  const res = await request(app).get('/api/products').query({ q: 'men lam' });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.length > 0);
+  assert.ok(res.body.every((p) => p.name.toLowerCase().includes('men lam')));
+});
+
+test('sắp xếp giá tăng dần', async () => {
+  const res = await request(app).get('/api/products').query({ sort: 'price_asc' });
+  const prices = res.body.map((p) => p.price);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+});
+
+test('từ chối kiểu sắp xếp lạ', async () => {
+  const res = await request(app).get('/api/products').query({ sort: 'price; DROP TABLE products' });
+  assert.equal(res.status, 400);
+});
+
+test('xem một sản phẩm', async () => {
+  const res = await request(app).get('/api/products/bat-sen');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.name, 'Bát Men Lam Vẽ Rồng');
+  assert.equal(res.body.image, '/images/bat-sen.jpg');
+});
+
+test('trả 404 khi sản phẩm không tồn tại', async () => {
+  const res = await request(app).get('/api/products/khong-co');
+  assert.equal(res.status, 404);
+});
