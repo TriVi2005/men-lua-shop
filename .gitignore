@@ -3,5 +3,7 @@ dist/
 .env
 
 # Ảnh minh họa đang lấy từ cửa hàng khác (có logo của họ), không đưa lên git.
-# Khi thay bằng ảnh tự chụp hoặc ảnh có giấy phép miễn phí thì xóa dòng này.
-public/images/
+# Khi thay bằng ảnh tự chụp hoặc ảnh có giấy phép miễn phí thì xóa hai dòng dưới.
+# (.gitkeep giữ lại thư mục rỗng, để Dockerfile chép được thư mục public.)
+public/images/*
+!public/images/.gitkeep

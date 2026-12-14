@@ -1,0 +1,34 @@
+# Chạy cả ứng dụng và PostgreSQL bằng một lệnh:  docker compose up --build
+# Rồi mở http://localhost:4100. Dừng: Ctrl+C, hoặc "docker compose down" (thêm -v để xóa luôn dữ liệu).
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: men_lua # database được tạo sẵn, không cần chạy npm run db:create
+    volumes:
+      - db-data:/var/lib/postgresql # giữ dữ liệu khi tắt container
+    # Chỉ báo "khỏe" khi PostgreSQL đã nhận kết nối, để app không khởi động quá sớm.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d men_lua"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # Không mở cổng 5432 ra máy thật, tránh đụng PostgreSQL đang cài sẵn trên máy.
+
+  app:
+    build: .
+    ports:
+      - "4100:4100"
+    environment:
+      PORT: 4100
+      # "db" là tên service ở trên: các container trong cùng compose gọi nhau bằng tên này.
+      DATABASE_URL: postgres://postgres:postgres@db:5432/men_lua
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-none}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

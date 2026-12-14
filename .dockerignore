@@ -1,0 +1,7 @@
+# Không gửi những thứ này vào Docker khi build: thư viện sẽ được cài lại bên trong, .env chứa mật khẩu.
+node_modules
+client/node_modules
+client/dist
+.env
+.git
+test
