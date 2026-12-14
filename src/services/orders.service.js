@@ -15,10 +15,12 @@ function validate(body) {
   const phone = text(body?.customer?.phone).replace(/\s/g, '');
   const address = text(body?.customer?.address);
   const note = text(body?.customer?.note);
+  const email = text(body?.customer?.email).toLowerCase(); // không bắt buộc, dùng để gửi email xác nhận
   const paymentMethod = body?.paymentMethod;
 
   if (!name || name.length > 100) throw new HttpError(400, 'Họ tên là bắt buộc, tối đa 100 ký tự');
   if (!/^0\d{9}$/.test(phone)) throw new HttpError(400, 'Số điện thoại cần đủ 10 chữ số, bắt đầu bằng 0');
+  if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new HttpError(400, 'Email không hợp lệ');
   if (address.length < 8 || address.length > 300) throw new HttpError(400, 'Địa chỉ cần từ 8 đến 300 ký tự');
   if (note.length > 500) throw new HttpError(400, 'Ghi chú tối đa 500 ký tự');
   if (!['cod', 'bank'].includes(paymentMethod)) throw new HttpError(400, 'paymentMethod phải là cod hoặc bank');
@@ -39,7 +41,7 @@ function validate(body) {
     if (n > MAX_QTY) throw new HttpError(400, `Mỗi sản phẩm mua tối đa ${MAX_QTY} chiếc`);
   }
 
-  return { name, phone, address, note, paymentMethod, qty };
+  return { name, phone, email, address, note, paymentMethod, qty };
 }
 
 const newCode = () => 'ML' + randomInt(0, 36 ** 6).toString(36).toUpperCase().padStart(6, '0');
@@ -83,10 +85,10 @@ export async function createOrder(body) {
       await client.query('SAVEPOINT new_code');
       try {
         const { rows } = await client.query(
-          `INSERT INTO orders (code, customer_name, phone, address, note, payment_method, subtotal, shipping_fee, total)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `INSERT INTO orders (code, customer_name, phone, email, address, note, payment_method, subtotal, shipping_fee, total)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            RETURNING id, code, status, created_at`,
-          [newCode(), input.name, input.phone, input.address, input.note, input.paymentMethod, subtotal, fee, subtotal + fee]
+          [newCode(), input.name, input.phone, input.email, input.address, input.note, input.paymentMethod, subtotal, fee, subtotal + fee]
         );
         order = rows[0];
       } catch (err) {
@@ -108,7 +110,7 @@ export async function createOrder(body) {
     return {
       code: order.code,
       status: order.status,
-      customer: { name: input.name, phone: input.phone, address: input.address, note: input.note },
+      customer: { name: input.name, phone: input.phone, email: input.email, address: input.address, note: input.note },
       paymentMethod: input.paymentMethod,
       items: items.map((i) => ({ ...i, lineTotal: i.unitPrice * i.quantity })),
       subtotal,
@@ -127,7 +129,7 @@ export async function createOrder(body) {
 // Tra cứu đơn: phải đúng cả mã đơn và số điện thoại, để người khác đoán mã không xem được thông tin khách.
 export async function getOrder(code, phone) {
   const { rows } = await pool.query(
-    `SELECT id, code, status, customer_name, phone, address, note, payment_method, subtotal, shipping_fee, total, created_at
+    `SELECT id, code, status, customer_name, phone, email, address, note, payment_method, subtotal, shipping_fee, total, created_at
      FROM orders WHERE code = $1 AND phone = $2`,
     [String(code).toUpperCase(), String(phone ?? '').replace(/\s/g, '')]
   );
@@ -142,7 +144,7 @@ export async function getOrder(code, phone) {
   return {
     code: o.code,
     status: o.status,
-    customer: { name: o.customer_name, phone: o.phone, address: o.address, note: o.note },
+    customer: { name: o.customer_name, phone: o.phone, email: o.email, address: o.address, note: o.note },
     paymentMethod: o.payment_method,
     items: items.map((i) => ({
       productId: i.product_id,

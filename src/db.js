@@ -45,6 +45,7 @@ const SCHEMA = `
 
   -- Cột thêm sau khi bảng đã có dữ liệu: ADD COLUMN IF NOT EXISTS để database cũ tự được nâng cấp.
   ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
 `;
 
 // Tạo bảng nếu chưa có, rồi thêm hoặc cập nhật sản phẩm mẫu.

@@ -2,13 +2,17 @@ import 'dotenv/config';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { app } from '../src/app.js';
+import { createApp } from '../src/app.js';
 import { initDb, pool } from '../src/db.js';
 
 // Test dùng hai sản phẩm riêng để không đụng tới tồn kho của sản phẩm thật. Cuối cùng sẽ xoá hết.
 const CUP = 'test-chen';  // 400.000₫, còn 2
 const VASE = 'test-binh'; // 600.000₫, còn 5
 const codes = [];
+
+// Thay hàm gửi email bằng hàm giả: chỉ ghi lại đơn nào đã được "gửi", không gửi thật.
+const notified = [];
+const app = createApp({ limits: false, notify: async (o) => { notified.push(o); } });
 
 const customer = { name: 'Nguyễn Văn Test', phone: '0912345678', address: '12 đường Thử, quận Mẫu' };
 const order = (items, extra = {}) =>
@@ -63,6 +67,23 @@ test('mua quá số tồn kho thì trả 409 và không trừ kho món nào', as
   assert.match(res.body.error, /chỉ còn 1/);
   assert.equal(await stockOf(CUP), 1);
   assert.equal(await stockOf(VASE), 3); // dòng VASE hợp lệ cũng không bị trừ, nhờ transaction
+});
+
+test('lưu email và gọi hàm gửi email xác nhận sau khi đặt hàng', async () => {
+  const res = await request(app).post('/api/orders').send({
+    customer: { ...customer, email: ' Khach@Example.com ' }, paymentMethod: 'bank', items: [{ productId: VASE, quantity: 1 }],
+  });
+  assert.equal(res.status, 201);
+  codes.push(res.body.code);
+  assert.equal(res.body.customer.email, 'khach@example.com');
+  await new Promise((r) => setImmediate(r)); // email được gửi sau khi trả kết quả
+  assert.equal(notified.at(-1).code, res.body.code);
+
+  const bad = await request(app).post('/api/orders').send({
+    customer: { ...customer, email: 'khong-phai-email' }, paymentMethod: 'cod', items: [{ productId: VASE, quantity: 1 }],
+  });
+  assert.equal(bad.status, 400);
+  assert.equal(await stockOf(VASE), 2);
 });
 
 test('từ chối số điện thoại sai', async () => {

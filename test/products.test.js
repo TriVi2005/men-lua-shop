@@ -2,8 +2,10 @@ import 'dotenv/config';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { app } from '../src/app.js';
+import { createApp } from '../src/app.js';
 import { initDb, pool } from '../src/db.js';
+
+const app = createApp({ limits: false });
 
 before(async () => {
   await initDb();

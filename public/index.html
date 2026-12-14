@@ -318,6 +318,7 @@ dialog::backdrop{background:rgba(5,8,30,.6)}
       <label for="coName">Họ và tên<input class="field" id="coName" autocomplete="name" required></label>
       <label for="coPhone">Số điện thoại<input class="field" id="coPhone" inputmode="tel" autocomplete="tel" placeholder="0912345678" required></label>
     </div>
+    <label for="coEmail">Email (không bắt buộc, để nhận email xác nhận đơn)<input class="field" id="coEmail" type="email" autocomplete="email" placeholder="ban@example.com"></label>
     <label for="coAddr">Địa chỉ nhận hàng<input class="field" id="coAddr" autocomplete="street-address" required></label>
     <label for="coNote">Ghi chú<textarea class="field" id="coNote" placeholder="Giao giờ hành chính, gọi trước khi đến..."></textarea></label>
     <div><strong>Thanh toán</strong>
@@ -640,7 +641,7 @@ $('#coForm').addEventListener('submit', async e => {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        customer: {name, phone, address: addr, note: $('#coNote').value},
+        customer: {name, phone, email: $('#coEmail').value.trim(), address: addr, note: $('#coNote').value},
         paymentMethod: document.querySelector('input[name=pay]:checked').value,
         items: Object.entries(cart).map(([productId, quantity]) => ({productId, quantity}))
       })
@@ -655,7 +656,7 @@ $('#coForm').addEventListener('submit', async e => {
 
   const done = $('#coDone');
   done.innerHTML = `<h2 style="font-size:32px">Đã đặt đơn ${esc(order.code)}</h2>
-    <p>Cảm ơn ${esc(order.customer.name)}. Đơn sẽ giao tới ${esc(order.customer.address)}, nhân viên sẽ gọi ${esc(order.customer.phone)} để xác nhận.</p>
+    <p>Cảm ơn ${esc(order.customer.name)}. Đơn sẽ giao tới ${esc(order.customer.address)}, nhân viên sẽ gọi ${esc(order.customer.phone)} để xác nhận.${order.customer.email ? ` Email xác nhận đã gửi tới ${esc(order.customer.email)}.` : ''}</p>
     <div class="sum" style="padding:0;border:0">
       ${order.items.map(i => `<div><span>${esc(i.name)} × ${i.quantity}</span><span>${fmt(i.lineTotal)}</span></div>`).join('')}
       <div><span>Phí giao hàng</span><span>${order.shippingFee ? fmt(order.shippingFee) : 'Miễn phí'}</span></div>

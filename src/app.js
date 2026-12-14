@@ -3,26 +3,50 @@ import { fileURLToPath } from 'node:url';
 import { productsRouter } from './routes/products.routes.js';
 import { ordersRouter } from './routes/orders.routes.js';
 import { shippingRules } from './controllers/orders.controller.js';
+import { rateLimit } from './middleware/rateLimit.js';
+import { sendOrderConfirmation } from './services/mail.service.js';
 import { HttpError } from './httpError.js';
 
-// Tách app khỏi index.js để test dùng được app mà không cần mở cổng mạng.
-export const app = express();
+const DEFAULT_LIMITS = {
+  api: { windowMs: 60_000, max: 120 }, // mọi API: 120 request mỗi phút cho một IP
+  orders: { windowMs: 15 * 60_000, max: 10 }, // đặt hàng, tra cứu đơn: 10 lần mỗi 15 phút
+};
 
-app.use(express.json({ limit: '20kb' }));
+// Tạo app bằng hàm để test truyền được cấu hình riêng (tắt giới hạn, thay hàm gửi email),
+// và để test dùng app mà không cần mở cổng mạng.
+//   limits: false để tắt giới hạn số request
+//   notify: hàm gọi sau khi đặt hàng thành công, mặc định gửi email xác nhận
+//   staticDir: thư mục giao diện mà Express phục vụ
+export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmation, staticDir } = {}) {
+  const app = express();
 
-// Trang web nằm trong thư mục public, cùng địa chỉ với API nên không cần CORS.
-app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  // Khi chạy sau proxy (Nginx, Render...) thì req.ip là IP của proxy; đặt TRUST_PROXY=1 để lấy IP thật của khách.
+  if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
-app.use('/api/products', productsRouter);
-app.use('/api/orders', ordersRouter);
-app.get('/api/shipping', shippingRules);
+  app.use(express.json({ limit: '20kb' }));
 
-// Express 5 tự chuyển lỗi của hàm async xuống đây, nên controller không cần try/catch.
-app.use('/api', (req, res) => res.status(404).json({ error: 'Không có API này' }));
+  // Giao diện nằm cùng địa chỉ với API nên không cần CORS.
+  if (staticDir) app.use(express.static(staticDir));
 
-app.use((err, req, res, next) => {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Body không phải JSON hợp lệ' });
-  console.error(err);
-  res.status(500).json({ error: 'Lỗi server' });
-});
+  if (limits) app.use('/api', rateLimit({ ...limits.api, message: 'Quá nhiều request' }));
+  app.use('/api/products', productsRouter);
+  app.use('/api/orders', ordersRouter({
+    limit: limits ? rateLimit({ ...limits.orders, message: 'Bạn đặt hàng quá nhiều lần' }) : null,
+    notify,
+  }));
+  app.get('/api/shipping', shippingRules);
+
+  // Express 5 tự chuyển lỗi của hàm async xuống đây, nên controller không cần try/catch.
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Không có API này' }));
+
+  app.use((err, req, res, next) => {
+    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Body không phải JSON hợp lệ' });
+    console.error(err);
+    res.status(500).json({ error: 'Lỗi server' });
+  });
+
+  return app;
+}
+
+export const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
