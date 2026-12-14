@@ -16,8 +16,8 @@ const DEFAULT_LIMITS = {
 // và để test dùng app mà không cần mở cổng mạng.
 //   limits: false để tắt giới hạn số request
 //   notify: hàm gọi sau khi đặt hàng thành công, mặc định gửi email xác nhận
-//   staticDir: thư mục giao diện mà Express phục vụ
-export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmation, staticDir } = {}) {
+//   staticDirs: các thư mục file tĩnh mà Express phục vụ (giao diện React đã build, ảnh sản phẩm)
+export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmation, staticDirs = [] } = {}) {
   const app = express();
 
   // Khi chạy sau proxy (Nginx, Render...) thì req.ip là IP của proxy; đặt TRUST_PROXY=1 để lấy IP thật của khách.
@@ -26,7 +26,7 @@ export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmat
   app.use(express.json({ limit: '20kb' }));
 
   // Giao diện nằm cùng địa chỉ với API nên không cần CORS.
-  if (staticDir) app.use(express.static(staticDir));
+  for (const dir of staticDirs) app.use(express.static(dir));
 
   if (limits) app.use('/api', rateLimit({ ...limits.api, message: 'Quá nhiều request' }));
   app.use('/api/products', productsRouter);
@@ -49,4 +49,5 @@ export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmat
   return app;
 }
 
-export const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
+export const CLIENT_DIST = fileURLToPath(new URL('../client/dist', import.meta.url)); // kết quả của "npm run build"
+export const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url)); // ảnh sản phẩm: public/images

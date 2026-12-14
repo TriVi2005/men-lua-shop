@@ -6,8 +6,11 @@
   "scripts": {
     "db:create": "node scripts/create-db.js",
     "dev": "nodemon --watch src --watch .env src/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
     "start": "node src/index.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "node --test --test-concurrency=1",
+    "postinstall": "npm --prefix client install"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
