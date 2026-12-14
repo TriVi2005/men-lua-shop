@@ -1,0 +1,114 @@
+# Men Lửa: cửa hàng gốm có phòng trưng bày 3D
+
+Trang bán hàng mẫu cho một xưởng gốm (không có thật). Khi cuộn trang, camera bay qua phòng trưng bày gốm 3D. Bên dưới là cửa hàng chạy thật: lọc, tìm kiếm, giỏ hàng, đặt hàng và gửi email xác nhận. Dữ liệu lưu trong PostgreSQL qua REST API.
+
+[English](README.md)
+
+## Công nghệ
+
+| Phần | Công cụ |
+|---|---|
+| Frontend | React 19, Vite, Three.js (r128), CSS thuần |
+| Backend | Node.js, Express 5, REST API (route → controller → service) |
+| Database | PostgreSQL (`pg`), transaction và khóa dòng |
+| Email | Nodemailer: hộp thư thử nghiệm Ethereal hoặc máy chủ SMTP bất kỳ |
+| Test | `node:test` + Supertest (19 test) |
+| DevOps | Docker build nhiều bước, Docker Compose |
+
+## Chạy dự án
+
+Cần Node.js 20 trở lên và PostgreSQL đang chạy.
+
+```powershell
+copy .env.example .env     # lần đầu; sửa mật khẩu trong DATABASE_URL nếu khác "postgres"
+npm install                # lần đầu; tự cài luôn thư viện của client
+npm run db:create          # lần đầu: tạo database men_lua
+npm run build              # build giao diện React vào client/dist (chạy lại sau mỗi lần sửa giao diện)
+npm run dev                # mở http://localhost:4100
+```
+
+Khi sửa giao diện, mở thêm một terminal và chạy `npm run dev:client`, rồi xem ở http://localhost:5173. Trang tự cập nhật ngay khi lưu file, không cần build lại.
+
+Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100.
+
+Chạy test: `npm test`.
+
+## Cấu trúc
+
+```
+men-lua-shop/
+├── client/src/                Giao diện React
+│   ├── App.jsx                Giữ dữ liệu chung: sản phẩm, giỏ hàng, bộ lọc, hộp thoại đang mở
+│   ├── components/            Từng phần của trang, mỗi file một component
+│   ├── hooks/                 useCart (giỏ hàng), useMotion (bật/tắt hiệu ứng), useToast (thông báo)
+│   ├── api.js                 Các hàm gọi API
+│   └── world/createWorld.js   Cảnh 3D viết bằng Three.js thuần
+├── src/                       Server Express
+│   ├── app.js                 createApp(): middleware, route, xử lý lỗi
+│   ├── middleware/rateLimit.js   Giới hạn số request
+│   ├── routes/ → controllers/ → services/
+│   ├── services/mail.service.js  Gửi email xác nhận
+│   └── db.js                  Tạo bảng, nâng cấp bảng, thêm sản phẩm mẫu
+├── test/                      Test API
+└── Dockerfile, docker-compose.yml
+```
+
+Mỗi tầng ở backend chỉ làm một việc:
+- **route** khai báo đường dẫn
+- **controller** lo phần HTTP
+- **service** lo nghiệp vụ và không biết gì về `req`/`res`
+
+## Những điểm nên nắm để trả lời phỏng vấn
+
+**Backend, trong `orders.service.js`**
+- **Không tin giá từ trình duyệt.** Client chỉ gửi mã sản phẩm và số lượng; server lấy giá trong database rồi tự tính tiền.
+- **Transaction.** Kiểm tra kho, tạo đơn, lưu từng món và trừ kho nằm trong một `BEGIN ... COMMIT`. Một món thiếu hàng là `ROLLBACK` toàn bộ.
+- **`SELECT ... FOR UPDATE`** khóa các dòng sản phẩm. Hai người cùng mua món cuối thì người sau phải đợi người trước xong, nên không bán quá số hàng. Khóa theo thứ tự id để tránh deadlock.
+- **Lưu tên và giá lúc mua** trong `order_items`, để đổi giá sau này không làm sai đơn cũ.
+- **Tra cứu đơn cần cả số điện thoại**, để đoán được mã đơn cũng không xem được địa chỉ khách.
+
+**Giới hạn request, trong `middleware/rateLimit.js`**
+- Mỗi IP có một bộ đếm, tự đặt lại sau mỗi khoảng thời gian (thuật toán "fixed window").
+- Vượt giới hạn thì trả `429 Too Many Requests` kèm header `Retry-After`.
+- Bộ đếm nằm trong bộ nhớ nên chỉ đúng khi chạy một server. Chạy nhiều server thì cần bộ đếm chung, ví dụ Redis.
+
+**Email xác nhận**
+- Gửi **sau khi** đã trả kết quả cho khách: khách không phải chờ, và mail lỗi cũng không làm mất đơn đã lưu.
+- Trong test, hàm gửi mail được thay bằng hàm giả qua `createApp({ notify })`. Kỹ thuật này gọi là dependency injection.
+
+**React**
+- `App` giữ dữ liệu dùng chung rồi truyền xuống component con qua props.
+- Ô tìm kiếm đợi 250 ms sau phím cuối mới gọi API (debounce), và hủy request cũ bằng `AbortController`.
+- Cảnh 3D thay đổi 60 lần mỗi giây nên không để React vẽ lại. React chỉ tạo cảnh khi component được gắn vào trang và gọi `dispose()` để dọn khi gỡ. StrictMode cố ý gắn rồi gỡ hai lần để kiểm tra việc dọn dẹp này.
+
+**Docker**
+- Build hai bước: bước 1 build React, bước 2 chỉ chứa server và thư viện cần cho production.
+- Container chạy bằng user `node`, không chạy bằng root.
+- Compose đợi PostgreSQL sẵn sàng (healthcheck) rồi mới khởi động app.
+
+## REST API
+
+| Method | URL | Kết quả |
+|---|---|---|
+| GET | `/api/products?category=Bát&q=men&sort=price_asc` | Danh sách sản phẩm. `sort`: `featured`, `price_asc`, `price_desc` |
+| GET | `/api/products/:id` | Một sản phẩm, hoặc 404 |
+| GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
+| POST | `/api/orders` | 201 + đơn hàng vừa tạo |
+| GET | `/api/orders/:code?phone=0912345678` | Đơn hàng, chỉ khi đúng cả mã và số điện thoại |
+
+Lỗi trả về dạng `{ "error": "..." }`:
+
+| Mã | Ý nghĩa |
+|---|---|
+| 400 | Dữ liệu sai |
+| 404 | Không tìm thấy |
+| 409 | Không đủ hàng |
+| 429 | Gọi quá nhiều lần |
+| 500 | Lỗi server |
+
+## Ảnh sản phẩm
+
+- Ảnh đặt trong `public/images/`, tên file trùng mã sản phẩm (ví dụ `bat-ran.jpg`).
+- Ảnh hiện tại lấy từ các cửa hàng gốm khác, có logo của họ, nên **không đưa lên git**.
+- Thiếu ảnh thì trang tự vẽ hình SVG thay vào.
+- Sửa tên, giá, ảnh trong `src/data/products.js` rồi khởi động lại server là database tự cập nhật, riêng tồn kho giữ nguyên.

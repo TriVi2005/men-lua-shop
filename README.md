@@ -1,90 +1,130 @@
-# Men Lửa, cửa hàng gốm mẫu
+# Men Lửa: ceramics shop with a 3D scroll gallery
 
-Trang bán hàng có hiệu ứng 3D khi cuộn, kèm backend thật: sản phẩm và đơn hàng lưu trong PostgreSQL.
+A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scrolling flies a camera through a 3D gallery of pottery. Below it is a working shop: product filtering and search, cart, checkout and order confirmation emails, backed by a REST API and PostgreSQL.
 
-- **Frontend**: một file HTML/CSS/JS thuần + Three.js (`public/index.html`), do Express phục vụ luôn
-- **Backend**: Node.js + Express 5, REST API, chia theo route → controller → service
-- **Database**: PostgreSQL
-- **Test**: `node:test` + Supertest
+[Tiếng Việt](README.vi.md)
 
-Tên cửa hàng, sản phẩm, giá và thông tin liên hệ đều là dữ liệu mẫu.
+![3D gallery hero](docs/hero.jpg)
 
-## Cấu trúc
+| Product ring (desktop) | Mobile |
+|---|---|
+| ![Product ring](docs/gallery.jpg) | ![Mobile view](docs/mobile.jpg) |
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Frontend | React 19, Vite, Three.js (r128), plain CSS |
+| Backend | Node.js, Express 5, REST API (route → controller → service) |
+| Database | PostgreSQL (`pg`), transactions and row locks |
+| Email | Nodemailer: Ethereal test inbox or any SMTP server |
+| Tests | `node:test` + Supertest (19 API and unit tests) |
+| DevOps | Docker multi-stage build, Docker Compose |
+
+## Features
+
+- **3D scroll scene**: pottery is generated from 2D profiles (`LatheGeometry`) with procedurally painted glazes. The camera follows the scroll position, and the product ring can be rotated by scrolling, dragging or arrow keys. There is a reduced-motion toggle, which defaults to the OS setting.
+- **Shop**: filter by category, search by name and sort by price. Filtering is done by the server. The search input is debounced, and stale requests are cancelled with `AbortController`.
+- **Cart and checkout**: the cart is stored in `localStorage` and capped by live stock. Checkout uses client-side validation, which the server repeats.
+- **Order confirmation email**: sent after the HTTP response, so a slow or failing mail server never blocks or breaks an order.
+- **Rate limiting**: 120 API requests per minute per IP, and 10 order requests per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
+
+## Backend design notes
+
+Most of the business logic is in `src/services/orders.service.js`:
+
+- **Never trust prices from the client.** The browser sends only product ids and quantities. The server reads prices from the database and computes the subtotal and shipping fee itself.
+- **One transaction per order.** Checking stock, creating the order, inserting its items and decrementing stock all run inside `BEGIN … COMMIT`. If any item is short, everything is rolled back.
+- **Row locks prevent overselling.** `SELECT … FOR UPDATE` makes a second buyer of the last item wait until the first one commits, and then the second buyer sees that the stock is gone. Rows are locked in id order to avoid deadlocks.
+- **Price snapshot.** `order_items` stores the name and unit price at purchase time, so later price changes do not alter old orders.
+- **Order lookup needs the phone number too**, so guessing an order code does not expose a customer's address.
+- **Testable app factory.** `createApp({ limits, notify })` lets tests turn off rate limits and replace the mailer with a stub.
+
+## Project structure
 
 ```
 men-lua-shop/
-├── public/index.html          # Toàn bộ giao diện, gọi API bằng fetch
-├── public/images/             # Ảnh sản phẩm, đặt tên theo id (bat-ran.jpg...)
-├── scripts/create-db.js       # Tạo database, không cần psql
-├── src/
-│   ├── index.js               # Khởi động server
-│   ├── app.js                 # Gắn route, phục vụ public/, xử lý lỗi
-│   ├── db.js                  # Kết nối PostgreSQL, tạo bảng, thêm sản phẩm mẫu
-│   ├── httpError.js           # Lỗi có kèm mã HTTP
-│   ├── data/products.js       # Sản phẩm mẫu
-│   ├── routes/                # URL nào gọi controller nào
-│   ├── controllers/           # Đọc request, gọi service, trả response
-│   └── services/              # Nghiệp vụ + SQL (tính tiền, trừ kho, transaction)
-└── test/                      # Test API
+├── client/                    React app (Vite)
+│   └── src/
+│       ├── App.jsx            Shared state: products, cart, filters, dialogs
+│       ├── components/        Header, Story, Gallery, Shop, ProductCard, CartDrawer, Checkout...
+│       ├── hooks/             useCart, useMotion, useToast
+│       └── world/createWorld.js   Three.js scene (framework-free, with dispose())
+├── src/                       Express API
+│   ├── app.js                 createApp(): middleware, routes, error handler
+│   ├── middleware/rateLimit.js
+│   ├── routes/ → controllers/ → services/
+│   ├── db.js                  Schema, migrations, seed data
+│   └── data/products.js       Seed products
+├── test/                      API and unit tests
+├── Dockerfile, docker-compose.yml
+└── public/images/             Product photos (not committed, see below)
 ```
 
-Mỗi tầng chỉ làm một việc: **route** khai báo đường dẫn, **controller** lo phần HTTP, **service** lo nghiệp vụ và không biết gì về `req`/`res`. Nhờ vậy có thể test hoặc tái sử dụng service mà không cần chạy server.
+## Running locally
 
-## Chạy dự án
+Requirements: Node.js 20+ and PostgreSQL.
 
-Cần có Node.js 20 trở lên và PostgreSQL đang chạy.
-
-```powershell
-cd C:\Users\Admin\Downloads\men-lua-shop
-copy .env.example .env     # lần đầu; sửa mật khẩu trong DATABASE_URL nếu khác "postgres"
-npm install                # lần đầu
-npm run db:create          # lần đầu: tạo database men_lua
-npm run dev                # mở http://localhost:4100
+```bash
+cp .env.example .env      # edit DATABASE_URL if your postgres password differs
+npm install               # also installs the client's dependencies
+npm run db:create         # creates the men_lua database
+npm run build             # builds the React app into client/dist
+npm run dev               # http://localhost:4100
 ```
 
-Bảng và sản phẩm mẫu được tạo tự động khi server khởi động. Cửa hàng dùng cổng 4100 để chạy cùng lúc được với dự án todo (cổng 4000).
+Tables and seed products are created automatically on startup.
 
-## Chạy test
+For frontend work with hot reload, run `npm run dev:client` in a second terminal and open http://localhost:5173. Vite forwards `/api` and `/images` to the Express server.
 
-```powershell
+With `MAIL_TRANSPORT=ethereal` (the default in `.env.example`), confirmation emails go to a free Ethereal test inbox, and the server logs a link where you can read each email.
+
+## Running with Docker
+
+```bash
+docker compose up --build   # app + PostgreSQL, http://localhost:4100
+```
+
+## Tests
+
+```bash
 npm test
 ```
 
-Test tạo hai sản phẩm riêng để thử đặt hàng, và xoá chúng khi chạy xong, nên tồn kho của sản phẩm thật không bị ảnh hưởng.
-
-## Ảnh sản phẩm
-
-- Mỗi sản phẩm có cột `image` (ví dụ `/images/bat-ran.jpg`). Express phục vụ file trong `public/`, nên đường dẫn này mở được trực tiếp.
-- Nếu ảnh lỗi hoặc sản phẩm chưa có ảnh, trang tự vẽ hình SVG từ `shape` và `pattern` thay vào.
-- Sửa tên, giá, ảnh trong `src/data/products.js` rồi khởi động lại server là database tự cập nhật (`ON CONFLICT ... DO UPDATE`). Riêng `stock` không bị ghi đè, vì tồn kho đã thay đổi theo đơn hàng thật.
-- Ảnh hiện tại lấy từ các cửa hàng gốm trên mạng, chỉ để minh họa cho dự án học tập. Bản quyền thuộc các cửa hàng có logo trên ảnh. Muốn đưa dự án lên công khai thì nên thay bằng ảnh tự chụp hoặc ảnh có giấy phép miễn phí (Unsplash, Pexels).
+The order tests create their own temporary products and delete them afterwards, so they never change real stock.
 
 ## REST API
 
-| Method | URL | Kết quả |
-|--------|-----|---------|
-| GET | `/api/products?category=Bát&q=sen&sort=price_asc` | Danh sách sản phẩm. Mọi tham số đều không bắt buộc. `sort`: `featured`, `price_asc`, `price_desc` |
-| GET | `/api/products/:id` | Một sản phẩm, hoặc 404 |
+| Method | URL | Result |
+|---|---|---|
+| GET | `/api/products?category=Bát&q=men&sort=price_asc` | Product list. All parameters are optional. `sort`: `featured`, `price_asc`, `price_desc` |
+| GET | `/api/products/:id` | One product, or 404 |
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
-| POST | `/api/orders` | 201 + đơn hàng vừa tạo |
-| GET | `/api/orders/:code?phone=0912345678` | Đơn hàng, chỉ trả về khi đúng cả mã đơn và số điện thoại |
+| POST | `/api/orders` | 201 and the created order |
+| GET | `/api/orders/:code?phone=0912345678` | The order, only if the code and phone number match |
 
-Body của `POST /api/orders`:
+`POST /api/orders` body:
 
 ```json
 {
-  "customer": { "name": "Nguyễn Văn A", "phone": "0912345678", "address": "12 đường Lò Gốm", "note": "" },
+  "customer": { "name": "Nguyễn Văn A", "phone": "0912345678", "email": "a@example.com", "address": "12 Lò Gốm street", "note": "" },
   "paymentMethod": "cod",
   "items": [{ "productId": "bat-sen", "quantity": 2 }]
 }
 ```
 
-Lỗi trả về dạng `{ "error": "..." }`: 400 khi dữ liệu sai, 404 khi không tìm thấy, 409 khi không đủ hàng, 500 khi lỗi server.
+Errors are returned as `{ "error": "..." }`:
 
-## Các điểm nghiệp vụ trong `orders.service.js`
+| Status | Meaning |
+|---|---|
+| 400 | Invalid input |
+| 404 | Not found |
+| 409 | Not enough stock |
+| 429 | Too many requests |
+| 500 | Server error |
 
-- **Không tin giá từ trình duyệt.** Client chỉ gửi mã sản phẩm và số lượng, server lấy giá trong database rồi tự tính tiền và phí ship.
-- **Transaction.** Kiểm tra kho, tạo đơn, lưu từng món và trừ kho đều nằm trong một `BEGIN ... COMMIT`. Nếu một món thiếu hàng thì `ROLLBACK`, không món nào bị trừ.
-- **Khoá dòng (`SELECT ... FOR UPDATE`).** Khi hai người cùng mua món cuối cùng, người thứ hai phải đợi người thứ nhất xong, rồi mới thấy kho đã hết. Nhờ vậy không bán quá số lượng.
-- **Lưu tên và giá lúc mua** trong `order_items`, để sau này đổi giá sản phẩm thì đơn cũ vẫn đúng.
-- **Tra cứu đơn cần cả số điện thoại**, để người khác đoán được mã đơn cũng không xem được địa chỉ của khách.
+## Product photos
+
+The photos used during development come from other pottery shops' websites, so they are **not committed**. Without them, the site draws each product as an SVG from its shape and glaze. To add photos, put them in `public/images/` and name each file after the product id, for example `bat-ran.jpg`.
+
+The shop name, products, prices and contact details are sample data.
