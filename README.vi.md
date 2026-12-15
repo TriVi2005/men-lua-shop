@@ -61,7 +61,7 @@ Mỗi tầng ở backend chỉ làm một việc:
 - **controller** lo phần HTTP
 - **service** lo nghiệp vụ và không biết gì về `req`/`res`
 
-## Những điểm nên nắm để trả lời phỏng vấn
+## Quyết định thiết kế
 
 **Backend, trong `orders.service.js`**
 - **Không tin giá từ trình duyệt.** Client chỉ gửi mã sản phẩm và số lượng; server lấy giá trong database rồi tự tính tiền.
