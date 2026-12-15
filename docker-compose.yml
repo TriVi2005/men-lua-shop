@@ -3,6 +3,7 @@
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped # tự chạy lại nếu bị lỗi, trừ khi chính bạn dừng nó
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -19,6 +20,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     ports:
       - "4100:4100"
     environment:

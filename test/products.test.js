@@ -47,6 +47,21 @@ test('từ chối kiểu sắp xếp lạ', async () => {
   assert.equal(res.status, 400);
 });
 
+test('request sai thì trả 400, không phải 500', async () => {
+  for (const url of [
+    '/api/products?q=a&q=b', // tham số lặp lại: Express đưa vào thành mảng
+    '/api/products?category=a&category=b',
+    '/api/products?sort=constructor', // thuộc tính có sẵn của mọi object, không phải kiểu sắp xếp
+    '/api/products?q=%00', // PostgreSQL không lưu được ký tự NUL
+    '/api/products/%00',
+    '/api/products/%E0', // mã hóa URL sai
+  ]) {
+    const res = await request(app).get(url);
+    assert.equal(res.status, 400, url);
+    assert.ok(res.body.error, url);
+  }
+});
+
 test('xem một sản phẩm', async () => {
   const res = await request(app).get('/api/products/bat-sen');
   assert.equal(res.status, 200);

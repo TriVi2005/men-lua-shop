@@ -119,7 +119,8 @@ export async function createOrder(body) {
       createdAt: order.created_at,
     };
   } catch (err) {
-    await client.query('ROLLBACK');
+    // Mất kết nối thì ROLLBACK cũng lỗi (PostgreSQL đã tự hủy transaction). Bỏ qua để giữ lại lỗi gốc.
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();

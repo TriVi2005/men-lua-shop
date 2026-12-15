@@ -18,7 +18,7 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transactions and row locks |
 | Email | Nodemailer: Ethereal test inbox or any SMTP server |
-| Tests | `node:test` + Supertest (19 API and unit tests) |
+| Tests | `node:test` + Supertest (25 API and unit tests) |
 | DevOps | Docker multi-stage build, Docker Compose |
 
 ## Features
@@ -100,7 +100,7 @@ The order tests create their own temporary products and delete them afterwards, 
 | GET | `/api/products?category=Bát&q=men&sort=price_asc` | Product list. All parameters are optional. `sort`: `featured`, `price_asc`, `price_desc` |
 | GET | `/api/products/:id` | One product, or 404 |
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
-| POST | `/api/orders` | 201 and the created order |
+| POST | `/api/orders` | 201 and the created order, plus `emailQueued`: whether a confirmation email will be attempted |
 | GET | `/api/orders/:code?phone=0912345678` | The order, only if the code and phone number match |
 
 `POST /api/orders` body:
@@ -120,6 +120,7 @@ Errors are returned as `{ "error": "..." }`:
 | 400 | Invalid input |
 | 404 | Not found |
 | 409 | Not enough stock |
+| 413 | Request body over 20 KB |
 | 429 | Too many requests |
 | 500 | Server error |
 

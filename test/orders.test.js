@@ -105,6 +105,66 @@ test('từ chối body không phải JSON', async () => {
   assert.equal(res.status, 400);
 });
 
+test('từ chối body quá lớn bằng 413', async () => {
+  const res = await request(app).post('/api/orders').send({ x: 'a'.repeat(30_000) });
+  assert.equal(res.status, 413);
+});
+
+test('nhiều người cùng mua món cuối: chỉ một người mua được', async () => {
+  const BUYERS = 5;
+  await pool.query('UPDATE products SET stock = 1 WHERE id = $1', [CUP]);
+
+  // Chỉ gửi nhiều request cùng lúc thì chưa chắc chúng chồng lên nhau. Vì vậy test tự khóa dòng sản phẩm trước,
+  // đợi đến khi mọi đơn đều đang chờ khóa, rồi mới mở khóa cho chúng tranh nhau.
+  const blocker = await pool.connect();
+  let results;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT 1 FROM products WHERE id = $1 FOR UPDATE', [CUP]);
+    const pending = Promise.all(Array.from({ length: BUYERS }, () => order([{ productId: CUP, quantity: 1 }])));
+
+    let waiting = 0;
+    for (let i = 0; i < 100 && waiting < BUYERS; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      const { rows } = await pool.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+      );
+      waiting = rows[0].n;
+    }
+    await blocker.query('COMMIT');
+    results = await pending;
+    for (const r of results) if (r.status === 201) codes.push(r.body.code);
+    assert.equal(waiting, BUYERS, 'mọi đơn phải cùng chờ khóa thì test mới có ý nghĩa');
+  } finally {
+    blocker.release();
+  }
+
+  // Thiếu FOR UPDATE thì các đơn sau cũng tưởng còn hàng, và chỉ bị CHECK (stock >= 0) chặn lại bằng lỗi 500.
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, ...Array(BUYERS - 1).fill(409)]);
+  assert.equal(await stockOf(CUP), 0);
+});
+
+test('emailQueued chỉ là true khi khách có email và server đang bật gửi mail', async () => {
+  const saved = process.env.MAIL_TRANSPORT;
+  await pool.query('UPDATE products SET stock = 5 WHERE id = $1', [VASE]);
+  try {
+    for (const [mode, email, expected] of [
+      ['smtp', 'khach@example.com', true],
+      ['smtp', '', false],
+      ['none', 'khach@example.com', false],
+    ]) {
+      process.env.MAIL_TRANSPORT = mode;
+      const res = await order([{ productId: VASE, quantity: 1 }], { customer: { ...customer, email } });
+      assert.equal(res.status, 201);
+      codes.push(res.body.code);
+      assert.equal(res.body.emailQueued, expected, `${mode} / "${email}"`);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.MAIL_TRANSPORT;
+    else process.env.MAIL_TRANSPORT = saved;
+  }
+});
+
 test('tra cứu đơn cần đúng cả mã và số điện thoại', async () => {
   const ok = await request(app).get(`/api/orders/${codes[0]}`).query({ phone: customer.phone });
   assert.equal(ok.status, 200);

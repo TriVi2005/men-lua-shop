@@ -62,7 +62,7 @@ function CheckoutBody({ cart, onClose, onPlaced, onFailed }) {
         <h2 style={{ fontSize: 32 }}>Đã đặt đơn {order.code}</h2>
         <p>
           Cảm ơn {c.name}. Đơn sẽ giao tới {c.address}, nhân viên sẽ gọi {c.phone} để xác nhận.
-          {c.email && ` Email xác nhận đã gửi tới ${c.email}.`}
+          {order.emailQueued && ` Email xác nhận đang được gửi tới ${c.email}. Nếu không thấy email, bạn vẫn dùng được mã đơn ở trên.`}
         </p>
         <div className="sum" style={{ padding: 0, border: 0 }}>
           {order.items.map((i) => (

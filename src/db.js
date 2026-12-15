@@ -4,6 +4,13 @@ import { PRODUCTS } from './data/products.js';
 // Pool giữ sẵn vài kết nối tới PostgreSQL để dùng lại.
 export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
+// PostgreSQL khởi động lại hoặc mất mạng thì kết nối phát sự kiện 'error'. Không ai nghe sự kiện này thì Node thoát
+// cả tiến trình. Ở đây chỉ ghi log: pool tự bỏ kết nối hỏng và mở kết nối mới ở lần truy vấn sau.
+pool.on('connect', (client) => {
+  client.on('error', (err) => console.error('Mất kết nối PostgreSQL:', err.message)); // gồm cả kết nối đang giữa transaction
+});
+pool.on('error', () => {}); // pool báo lại lỗi của kết nối đang rảnh, đã ghi log ở trên
+
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS products (
     id          TEXT PRIMARY KEY,

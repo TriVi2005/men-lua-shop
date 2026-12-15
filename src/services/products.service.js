@@ -12,7 +12,10 @@ const SORTS = {
 };
 
 export async function listProducts({ category, q, sort = 'featured' } = {}) {
-  if (!SORTS[sort]) throw new HttpError(400, `sort phải là một trong: ${Object.keys(SORTS).join(', ')}`);
+  // Object.hasOwn chứ không phải SORTS[sort]: "constructor" là thuộc tính có sẵn của mọi object nên SORTS[sort] vẫn có giá trị.
+  if (!Object.hasOwn(SORTS, sort)) throw new HttpError(400, `sort phải là một trong: ${Object.keys(SORTS).join(', ')}`);
+  // ?q=a&q=b được Express đưa vào thành mảng ['a', 'b'].
+  if (Array.isArray(category) || Array.isArray(q)) throw new HttpError(400, 'category và q chỉ được gửi một lần');
 
   const where = [];
   const params = [];

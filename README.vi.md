@@ -12,7 +12,7 @@ Trang bán hàng mẫu cho một xưởng gốm (không có thật). Khi cuộn 
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transaction và khóa dòng |
 | Email | Nodemailer: hộp thư thử nghiệm Ethereal hoặc máy chủ SMTP bất kỳ |
-| Test | `node:test` + Supertest (19 test) |
+| Test | `node:test` + Supertest (25 test) |
 | DevOps | Docker build nhiều bước, Docker Compose |
 
 ## Chạy dự án
@@ -93,7 +93,7 @@ Mỗi tầng ở backend chỉ làm một việc:
 | GET | `/api/products?category=Bát&q=men&sort=price_asc` | Danh sách sản phẩm. `sort`: `featured`, `price_asc`, `price_desc` |
 | GET | `/api/products/:id` | Một sản phẩm, hoặc 404 |
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
-| POST | `/api/orders` | 201 + đơn hàng vừa tạo |
+| POST | `/api/orders` | 201 + đơn hàng vừa tạo, kèm `emailQueued`: server có thử gửi email xác nhận không |
 | GET | `/api/orders/:code?phone=0912345678` | Đơn hàng, chỉ khi đúng cả mã và số điện thoại |
 
 Lỗi trả về dạng `{ "error": "..." }`:
@@ -103,6 +103,7 @@ Lỗi trả về dạng `{ "error": "..." }`:
 | 400 | Dữ liệu sai |
 | 404 | Không tìm thấy |
 | 409 | Không đủ hàng |
+| 413 | Body lớn hơn 20 KB |
 | 429 | Gọi quá nhiều lần |
 | 500 | Lỗi server |
 

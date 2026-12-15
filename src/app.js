@@ -42,6 +42,11 @@ export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmat
   app.use((err, req, res, next) => {
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Body không phải JSON hợp lệ' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Dữ liệu gửi lên quá lớn' });
+    // Lỗi do request sai: Express tự gắn mã 4xx (ví dụ URL mã hóa sai), còn 22021 là mã của PostgreSQL
+    // khi chuỗi có ký tự không lưu được (ví dụ ký tự NUL).
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'Request không hợp lệ' });
+    if (err.code === '22021') return res.status(400).json({ error: 'Dữ liệu có ký tự không hợp lệ' });
     console.error(err);
     res.status(500).json({ error: 'Lỗi server' });
   });

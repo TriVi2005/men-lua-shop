@@ -10,6 +10,9 @@ import nodemailer from 'nodemailer';
 const FROM = () => process.env.MAIL_FROM || '"Men Lửa" <no-reply@menlua.example>';
 let transporter; // Promise, tạo một lần rồi dùng lại
 
+// Server có đang bật gửi mail không. Giao diện dựa vào đây để không hứa gửi email khi mail đang tắt.
+export const mailEnabled = () => ['smtp', 'ethereal'].includes(process.env.MAIL_TRANSPORT);
+
 async function createTransporter() {
   const mode = process.env.MAIL_TRANSPORT || 'none';
   if (mode === 'smtp') {
