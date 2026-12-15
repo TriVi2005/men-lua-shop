@@ -12,7 +12,7 @@ Trang bán hàng mẫu cho một xưởng gốm (không có thật). Khi cuộn 
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transaction và khóa dòng |
 | Email | Nodemailer: hộp thư thử nghiệm Ethereal hoặc máy chủ SMTP bất kỳ |
-| Test | `node:test` + Supertest (28 test) |
+| Test | `node:test` + Supertest (37 test) |
 | DevOps | Docker build nhiều bước, Docker Compose |
 
 ## Chạy dự án
@@ -27,11 +27,13 @@ npm run build              # build giao diện React vào client/dist (chạy l�
 npm run dev                # mở http://localhost:4100
 ```
 
-Khi sửa giao diện, mở thêm một terminal và chạy `npm run dev:client`, rồi xem ở http://localhost:5173. Trang tự cập nhật ngay khi lưu file, không cần build lại.
+Muốn quản lý đơn hàng, chạy `npm run admin:create` để đặt tên đăng nhập và mật khẩu, rồi mở http://localhost:4100/admin. Chạy lại lệnh này để đổi mật khẩu.
+
+Khi sửa giao diện, mở thêm một terminal và chạy `npm run dev:client`, rồi xem ở http://localhost:5173 (trang quản trị ở `/admin.html`). Trang tự cập nhật ngay khi lưu file, không cần build lại.
 
 Muốn hiện tài khoản ngân hàng của mình khi khách chọn chuyển khoản, điền `BANK_NAME`, `BANK_ACCOUNT`, `BANK_HOLDER` trong `.env`. Để trống thì trang hiện tài khoản mẫu kèm cảnh báo đừng chuyển tiền.
 
-Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100.
+Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100. Tạo người quản trị: `docker compose exec app npm run admin:create`.
 
 Chạy test: `npm test`.
 
@@ -41,6 +43,7 @@ Chạy test: `npm test`.
 men-lua-shop/
 ├── client/src/                Giao diện React
 │   ├── App.jsx                Giữ dữ liệu chung: sản phẩm, giỏ hàng, bộ lọc, hộp thoại đang mở
+│   ├── admin/                 Trang quản trị đơn hàng (trang riêng: admin.html)
 │   ├── components/            Từng phần của trang, mỗi file một component
 │   ├── hooks/                 useCart (giỏ hàng), useMotion (bật/tắt hiệu ứng), useToast (thông báo)
 │   ├── api.js                 Các hàm gọi API
@@ -48,7 +51,10 @@ men-lua-shop/
 ├── src/                       Server Express
 │   ├── app.js                 createApp(): middleware, route, xử lý lỗi
 │   ├── middleware/rateLimit.js   Giới hạn số request
+│   ├── middleware/requireAdmin.js  Chặn request chưa đăng nhập
 │   ├── routes/ → controllers/ → services/
+│   ├── services/auth.service.js  Đăng nhập, phiên làm việc
+│   ├── services/adminOrders.service.js  Danh sách đơn, đổi trạng thái
 │   ├── services/mail.service.js  Gửi email xác nhận
 │   ├── services/payment.service.js  Thông tin chuyển khoản
 │   └── db.js                  Tạo bảng, nâng cấp bảng, thêm sản phẩm mẫu
@@ -72,9 +78,16 @@ Mỗi tầng ở backend chỉ làm một việc:
 
 **Giới hạn request, trong `middleware/rateLimit.js`**
 - Mỗi IP có một bộ đếm, tự đặt lại sau mỗi khoảng thời gian (thuật toán "fixed window").
-- Đặt hàng (10 lần mỗi 15 phút) và tra cứu đơn (20 lần) đếm riêng, để khách xem đơn nhiều lần vẫn đặt hàng được.
+- Đặt hàng (10 lần mỗi 15 phút), tra cứu đơn (20 lần) và đăng nhập quản trị (10 lần) đếm riêng, để khách xem đơn nhiều lần vẫn đặt hàng được.
 - Vượt giới hạn thì trả `429 Too Many Requests` kèm header `Retry-After`.
 - Bộ đếm nằm trong bộ nhớ nên chỉ đúng khi chạy một server. Chạy nhiều server thì cần bộ đếm chung, ví dụ Redis.
+
+**Quản trị, trong `auth.service.js` và `adminOrders.service.js`**
+- Mật khẩu băm bằng **scrypt** kèm salt ngẫu nhiên. scrypt cố ý chạy chậm để khó dò.
+- Phiên đăng nhập là một token ngẫu nhiên trong cookie `HttpOnly` (JavaScript không đọc được) và `SameSite=Strict` (trang khác không gửi kèm được, chống CSRF). Database chỉ lưu bản băm của token.
+- Chọn phiên lưu trong database thay vì JWT để đăng xuất và đổi mật khẩu có hiệu lực ngay.
+- Trạng thái đơn chỉ đi theo thứ tự `pending → confirmed → shipping → completed`; đơn chưa hoàn thành thì hủy được.
+- Hủy đơn cộng lại kho trong cùng transaction và **khóa dòng đơn hàng**, nên hai người cùng bấm hủy thì kho chỉ được cộng một lần.
 
 **Email xác nhận**
 - Gửi **sau khi** đã trả kết quả cho khách: khách không phải chờ, và mail lỗi cũng không làm mất đơn đã lưu.
@@ -99,14 +112,22 @@ Mỗi tầng ở backend chỉ làm một việc:
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
 | POST | `/api/orders` | 201 + đơn hàng vừa tạo, kèm `emailQueued`: server có thử gửi email xác nhận không. Đơn chuyển khoản có thêm `bankTransfer` |
 | GET | `/api/orders/:code?phone=0912345678` | Đơn hàng, chỉ khi đúng cả mã và số điện thoại |
+| POST | `/api/admin/login` | Đăng nhập, body `{ "username", "password" }`. Đặt cookie phiên |
+| POST | `/api/admin/logout` | Đăng xuất, trả 204 |
+| GET | `/api/admin/me` | Người quản trị đang đăng nhập |
+| GET | `/api/admin/orders?status=pending&page=1` | Mỗi trang 20 đơn, mới nhất trước, kèm số đơn của từng trạng thái |
+| PATCH | `/api/admin/orders/:code` | Đổi trạng thái, body `{ "status": "confirmed" }` |
+
+Mọi API `/api/admin` trừ login đều cần cookie phiên.
 
 Lỗi trả về dạng `{ "error": "..." }`:
 
 | Mã | Ý nghĩa |
 |---|---|
 | 400 | Dữ liệu sai |
+| 401 | Chưa đăng nhập, hoặc sai tên hay mật khẩu |
 | 404 | Không tìm thấy |
-| 409 | Không đủ hàng |
+| 409 | Không đủ hàng, hoặc đơn không chuyển được sang trạng thái đó |
 | 413 | Body lớn hơn 20 KB |
 | 429 | Gọi quá nhiều lần |
 | 500 | Lỗi server |

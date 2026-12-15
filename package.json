@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "db:create": "node scripts/create-db.js",
+    "admin:create": "node scripts/create-admin.js",
     "dev": "nodemon --watch src --watch .env src/index.js",
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",

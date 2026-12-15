@@ -11,8 +11,10 @@ pool.on('connect', (client) => {
 });
 pool.on('error', () => {}); // pool báo lại lỗi của kết nối đang rảnh, đã ghi log ở trên
 
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS products (
+// Mỗi câu lệnh chạy riêng, không gộp thành một chuỗi. Gộp lại thì PostgreSQL coi là một transaction và giữ khóa
+// nhiều bảng cùng lúc, có thể deadlock với đơn đang đặt ở một server khác.
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS products (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
     category    TEXT NOT NULL,
@@ -24,9 +26,8 @@ const SCHEMA = `
     description TEXT NOT NULL,
     stock       INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     position    INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS orders (
+  )`,
+  `CREATE TABLE IF NOT EXISTS orders (
     id             SERIAL PRIMARY KEY,
     code           TEXT NOT NULL UNIQUE,
     customer_name  TEXT NOT NULL,
@@ -39,27 +40,37 @@ const SCHEMA = `
     total          INTEGER NOT NULL,
     status         TEXT NOT NULL DEFAULT 'pending',
     created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  );
-
-  CREATE TABLE IF NOT EXISTS order_items (
+  )`,
+  `CREATE TABLE IF NOT EXISTS order_items (
     id         SERIAL PRIMARY KEY,
     order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     product_id TEXT NOT NULL REFERENCES products(id),
     name       TEXT NOT NULL,     -- lưu lại tên và giá lúc mua, để sau này đổi giá không làm sai đơn cũ
     unit_price INTEGER NOT NULL,
     quantity   INTEGER NOT NULL CHECK (quantity > 0)
-  );
-
-  -- Cột thêm sau khi bảng đã có dữ liệu: ADD COLUMN IF NOT EXISTS để database cũ tự được nâng cấp.
-  ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT;
-  ALTER TABLE orders ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
-`;
+  )`,
+  `CREATE TABLE IF NOT EXISTS admins (
+    id            SERIAL PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    admin_id   INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+  )`,
+  // PostgreSQL không tự tạo index cho khóa ngoại. Cần cho việc lấy món theo đơn.
+  `CREATE INDEX IF NOT EXISTS order_items_order_id_idx ON order_items (order_id)`,
+  // Cột thêm sau khi bảng đã có dữ liệu: ADD COLUMN IF NOT EXISTS để database cũ tự được nâng cấp.
+  `ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''`,
+];
 
 // Tạo bảng nếu chưa có, rồi thêm hoặc cập nhật sản phẩm mẫu.
 // Khi sản phẩm đã có: cập nhật thông tin hiển thị (tên, ảnh, giá...) theo file dữ liệu,
 // nhưng KHÔNG ghi đè stock, vì tồn kho đã thay đổi theo các đơn hàng thật.
 export async function initDb() {
-  await pool.query(SCHEMA);
+  for (const statement of SCHEMA) await pool.query(statement);
   for (const [i, p] of PRODUCTS.entries()) {
     await pool.query(
       `INSERT INTO products (id, name, category, shape, pattern, color, image, price, size, description, stock, position)
