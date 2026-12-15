@@ -150,8 +150,8 @@ export function toOrder(o, items) {
     subtotal: o.subtotal,
     shippingFee: o.shipping_fee,
     total: o.total,
-    // Đơn đã hủy thì không hiện tài khoản nữa, để khách không chuyển tiền nhầm.
-    bankTransfer: o.status === 'cancelled' ? null : bankTransferFor({ code: o.code, paymentMethod: o.payment_method, total: o.total }),
+    // Chỉ hiện tài khoản khi đơn còn chờ. Đơn đã xác nhận là đã nhận tiền, hiện nữa thì khách có thể chuyển lần hai.
+    bankTransfer: o.status !== 'pending' ? null : bankTransferFor({ code: o.code, paymentMethod: o.payment_method, total: o.total }),
     createdAt: o.created_at,
   };
 }

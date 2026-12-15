@@ -18,7 +18,7 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transactions and row locks |
 | Email | Nodemailer: Ethereal test inbox or any SMTP server |
-| Tests | `node:test` + Supertest (37 API and unit tests) |
+| Tests | `node:test` + Supertest (38 API and unit tests) |
 | DevOps | Docker multi-stage build, Docker Compose |
 
 ## Features
@@ -27,7 +27,7 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 - **Shop**: filter by category, search by name and sort by price. Filtering is done by the server. The search input is debounced, and stale requests are cancelled with `AbortController`.
 - **Cart and checkout**: the cart is stored in `localStorage` and capped by live stock. Checkout uses client-side validation, which the server repeats.
 - **Order lookup**: customers check an order with its code and phone number.
-- **Bank transfer details**: shown after checkout, in the order lookup and in the email, with the order code as the transfer reference. Without `BANK_*` settings, a clearly marked sample account is shown.
+- **Bank transfer details**: shown after checkout, in the order lookup and in the email, with the order code as the transfer reference. The page also draws a **VietQR** code that fills in the account, amount and reference in a banking app. The payload is built on the server following the NAPAS/EMVCo format, so no order data goes to a third-party QR service. Details disappear once the shop confirms the order. Without `BANK_*` settings, a clearly marked sample account is shown.
 - **Order management** at `/admin`: password login, orders filtered by status, and status changes. Cancelling an order returns its items to stock.
 - **Order confirmation email**: sent after the HTTP response, so a slow or failing mail server never blocks or breaks an order.
 - **Rate limiting**: 120 API requests per minute per IP, 10 orders, 20 order lookups and 10 admin logins per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
@@ -91,7 +91,7 @@ For frontend work with hot reload, run `npm run dev:client` in a second terminal
 
 With `MAIL_TRANSPORT=ethereal` (the default in `.env.example`), confirmation emails go to a free Ethereal test inbox, and the server logs a link where you can read each email.
 
-To show your own bank account, set `BANK_NAME`, `BANK_ACCOUNT` and `BANK_HOLDER` in `.env`.
+To show your own bank account, set `BANK_NAME`, `BANK_BIN` (the 6-digit bank code used by the QR code), `BANK_ACCOUNT` and `BANK_HOLDER` in `.env`. Common bank codes are listed in `.env.example`. Payments are not detected automatically: check your bank account, then confirm the order at `/admin`.
 
 ## Running with Docker
 

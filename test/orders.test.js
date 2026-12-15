@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { initDb, pool } from '../src/db.js';
+import { vietQr } from '../src/services/vietqr.js';
 
 // Test dùng hai sản phẩm riêng để không đụng tới tồn kho của sản phẩm thật. Cuối cùng sẽ xoá hết.
 const CUP = 'test-chen';  // 400.000₫, còn 2
@@ -166,7 +167,7 @@ test('emailQueued chỉ là true khi khách có email và server đang bật g�
 });
 
 test('đơn chuyển khoản có thông tin tài khoản, đơn COD thì không', async () => {
-  const KEYS = ['BANK_NAME', 'BANK_ACCOUNT', 'BANK_HOLDER'];
+  const KEYS = ['BANK_NAME', 'BANK_BIN', 'BANK_ACCOUNT', 'BANK_HOLDER'];
   const saved = KEYS.map((k) => process.env[k]);
   await pool.query('UPDATE products SET stock = 5 WHERE id = $1', [VASE]);
   const items = [{ productId: VASE, quantity: 1 }];
@@ -181,14 +182,35 @@ test('đơn chuyển khoản có thông tin tài khoản, đơn COD thì không'
     assert.equal(bank.body.bankTransfer.sample, true); // chưa khai báo tài khoản: phải báo là dữ liệu mẫu
     assert.equal(bank.body.bankTransfer.amount, 630000);
     assert.equal(bank.body.bankTransfer.content, bank.body.code);
+    assert.match(bank.body.bankTransfer.qr, /0006000000/); // mã ngân hàng mẫu không có thật, quét cũng không chuyển được
 
     Object.assign(process.env, { BANK_NAME: 'NH Thử', BANK_ACCOUNT: '123', BANK_HOLDER: 'NGUYEN THU' });
     const found = await request(app).get(`/api/orders/${bank.body.code}`).query({ phone: customer.phone });
     assert.deepEqual(found.body.bankTransfer, {
-      bankName: 'NH Thử', account: '123', holder: 'NGUYEN THU', amount: 630000, content: bank.body.code, sample: false,
-    });
+      bankName: 'NH Thử', account: '123', holder: 'NGUYEN THU', amount: 630000, content: bank.body.code, qr: null, sample: false,
+    }); // chưa khai báo BANK_BIN thì không có mã QR
+
+    process.env.BANK_BIN = '970436';
+    const withQr = await request(app).get(`/api/orders/${bank.body.code}`).query({ phone: customer.phone });
+    assert.equal(withQr.body.bankTransfer.qr, vietQr({ bin: '970436', account: '123', amount: 630000, content: bank.body.code }));
+
+    // Xưởng xác nhận đã nhận tiền thì không hiện tài khoản nữa, để khách không chuyển lần hai.
+    await pool.query("UPDATE orders SET status = 'confirmed' WHERE code = $1", [bank.body.code]);
+    const paid = await request(app).get(`/api/orders/${bank.body.code}`).query({ phone: customer.phone });
+    assert.equal(paid.body.bankTransfer, null);
   } finally {
     KEYS.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
+  }
+});
+
+test('VietQR: đúng chuẩn, và không tạo mã khi thông tin ngân hàng sai', () => {
+  // Ví dụ đã công bố của VietQR: ACB, 1.000₫, nội dung "Chuyen tien", mã kiểm tra BBB8.
+  assert.equal(
+    vietQr({ bin: '970416', account: '257678859', amount: 1000, content: 'Chuyen tien' }),
+    '00020101021238530010A0000007270123000697041601092576788590208QRIBFTTA5303704540410005802VN62150811Chuyen tien6304BBB8'
+  );
+  for (const wrong of [{ bin: undefined }, { bin: '97041' }, { account: '' }, { account: '12-34' }]) {
+    assert.equal(vietQr({ bin: '970416', account: '257678859', amount: 1000, content: 'ML1', ...wrong }), null);
   }
 });
 
