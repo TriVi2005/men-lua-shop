@@ -9,16 +9,18 @@ import { HttpError } from './httpError.js';
 
 const DEFAULT_LIMITS = {
   api: { windowMs: 60_000, max: 120 }, // mọi API: 120 request mỗi phút cho một IP
-  orders: { windowMs: 15 * 60_000, max: 10 }, // đặt hàng, tra cứu đơn: 10 lần mỗi 15 phút
+  orders: { windowMs: 15 * 60_000, max: 10 }, // đặt hàng: 10 lần mỗi 15 phút
+  lookup: { windowMs: 15 * 60_000, max: 20 }, // tra cứu đơn: đếm riêng, để khách xem đơn nhiều lần vẫn đặt hàng được
 };
 
 // Tạo app bằng hàm để test truyền được cấu hình riêng (tắt giới hạn, thay hàm gửi email),
 // và để test dùng app mà không cần mở cổng mạng.
-//   limits: false để tắt giới hạn số request
+//   limits: false để tắt giới hạn số request; nhóm nào không truyền thì dùng DEFAULT_LIMITS
 //   notify: hàm gọi sau khi đặt hàng thành công, mặc định gửi email xác nhận
 //   staticDirs: các thư mục file tĩnh mà Express phục vụ (giao diện React đã build, ảnh sản phẩm)
 export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmation, staticDirs = [] } = {}) {
   const app = express();
+  const limiter = (group, message) => (limits ? rateLimit({ ...DEFAULT_LIMITS[group], ...limits[group], message }) : null);
 
   // Khi chạy sau proxy (Nginx, Render...) thì req.ip là IP của proxy; đặt TRUST_PROXY=1 để lấy IP thật của khách.
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
@@ -28,10 +30,11 @@ export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmat
   // Giao diện nằm cùng địa chỉ với API nên không cần CORS.
   for (const dir of staticDirs) app.use(express.static(dir));
 
-  if (limits) app.use('/api', rateLimit({ ...limits.api, message: 'Quá nhiều request' }));
+  if (limits) app.use('/api', limiter('api', 'Quá nhiều request'));
   app.use('/api/products', productsRouter);
   app.use('/api/orders', ordersRouter({
-    limit: limits ? rateLimit({ ...limits.orders, message: 'Bạn đặt hàng quá nhiều lần' }) : null,
+    createLimit: limiter('orders', 'Bạn đặt hàng quá nhiều lần'),
+    lookupLimit: limiter('lookup', 'Bạn tra cứu quá nhiều lần'),
     notify,
   }));
   app.get('/api/shipping', shippingRules);

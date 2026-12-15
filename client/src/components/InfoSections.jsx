@@ -16,11 +16,11 @@ export function ShipBand({ rules }) {
   );
 }
 
-export function Footer() {
+export function Footer({ onLookup }) {
   return (
     <footer className="band" id="contact">
       <div className="wrap cols">
-        <div><h3>Men Lửa</h3><p>Xưởng gốm thủ công, làm theo từng mẻ nhỏ.</p></div>
+        <div><h3>Men Lửa</h3><p>Xưởng gốm thủ công, làm theo từng mẻ nhỏ.</p><button className="linkBtn" onClick={onLookup}>Tra cứu đơn hàng</button></div>
         <div><h3>Liên hệ</h3><p>Điện thoại: 0555 123 456</p><p>Email: xinchao@menlua.example</p><p>12 đường Lò Gốm, phường Mẫu</p></div>
         <div><h3>Giờ mở cửa</h3><p>Thứ hai đến thứ bảy, 8:00 đến 18:00</p><p className="note" style={{ color: '#9aa4c9' }}>Thông tin liên hệ là dữ liệu mẫu.</p></div>
       </div>

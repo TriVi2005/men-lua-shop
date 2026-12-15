@@ -17,6 +17,8 @@ export async function api(path, options) {
 export const getProducts = (params = {}, signal) => api('/api/products?' + new URLSearchParams(params), { signal });
 export const getShipping = () => api('/api/shipping');
 
+export const getOrder = (code, phone) => api(`/api/orders/${encodeURIComponent(code)}?` + new URLSearchParams({ phone }));
+
 // Chỉ gửi mã sản phẩm và số lượng. Giá do server tự lấy trong database.
 export const createOrder = (order) =>
   api('/api/orders', {

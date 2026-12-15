@@ -12,6 +12,7 @@ import { ShipBand, Footer } from './components/InfoSections.jsx';
 import { CartDrawer } from './components/CartDrawer.jsx';
 import { ProductDetail } from './components/ProductDetail.jsx';
 import { Checkout } from './components/Checkout.jsx';
+import { OrderLookup } from './components/OrderLookup.jsx';
 
 export default function App() {
   const [reduced, toggleMotion] = useMotion();
@@ -29,6 +30,7 @@ export default function App() {
   const [detailId, setDetailId] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
   const [frontId, setFrontId] = useState(null);
   const [bump, setBump] = useState(0);
 
@@ -67,7 +69,8 @@ export default function App() {
 
   return (
     <>
-      <Header reduced={reduced} onToggleMotion={toggleMotion} count={cart.count} bump={bump} onOpenCart={() => setCartOpen(true)} />
+      <Header reduced={reduced} onToggleMotion={toggleMotion} count={cart.count} bump={bump}
+        onOpenCart={() => setCartOpen(true)} onLookup={() => setLookupOpen(true)} />
       <World3D sections={sections} products={products} reduced={reduced} onFront={setFrontId} control={world} />
 
       <main id="top">
@@ -93,7 +96,7 @@ export default function App() {
         />
         <ShipBand rules={rules} />
       </main>
-      <Footer />
+      <Footer onLookup={() => setLookupOpen(true)} />
 
       <CartDrawer
         open={cartOpen}
@@ -116,6 +119,7 @@ export default function App() {
         onPlaced={() => { cart.clear(); loadProducts(); }}
         onFailed={loadProducts}
       />
+      <OrderLookup open={lookupOpen} onClose={() => setLookupOpen(false)} />
       <div className={toast.visible ? 'toast on' : 'toast'} role="status">{toast.message}</div>
     </>
   );

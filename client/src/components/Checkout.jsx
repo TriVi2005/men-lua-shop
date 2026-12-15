@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createOrder } from '../api.js';
 import { fmt } from '../lib/format.js';
 import { Modal } from './Modal.jsx';
+import { OrderSummary } from './OrderSummary.jsx';
 
 export function Checkout({ open, onClose, cart, onPlaced, onFailed }) {
   return (
@@ -64,15 +65,8 @@ function CheckoutBody({ cart, onClose, onPlaced, onFailed }) {
           Cảm ơn {c.name}. Đơn sẽ giao tới {c.address}, nhân viên sẽ gọi {c.phone} để xác nhận.
           {order.emailQueued && ` Email xác nhận đang được gửi tới ${c.email}. Nếu không thấy email, bạn vẫn dùng được mã đơn ở trên.`}
         </p>
-        <div className="sum" style={{ padding: 0, border: 0 }}>
-          {order.items.map((i) => (
-            <div key={i.productId}><span>{i.name} × {i.quantity}</span><span>{fmt(i.lineTotal)}</span></div>
-          ))}
-          <div><span>Phí giao hàng</span><span>{order.shippingFee ? fmt(order.shippingFee) : 'Miễn phí'}</span></div>
-          <div><span>Thanh toán</span><span>{order.paymentMethod === 'cod' ? 'Khi nhận hàng' : 'Chuyển khoản'}</span></div>
-          <div className="tot"><span>Tổng cộng</span><span>{fmt(order.total)}</span></div>
-        </div>
-        <p className="note">Đơn đã được lưu vào database. Tra cứu lại bằng GET /api/orders/{order.code}?phone={c.phone}</p>
+        <OrderSummary order={order} />
+        <p className="note">Hãy lưu lại mã đơn. Bạn xem lại đơn ở mục Tra cứu đơn, bằng mã {order.code} và số điện thoại {c.phone}.</p>
         <button className="btn fire" onClick={onClose}>Tiếp tục mua sắm</button>
       </div>
     );
@@ -99,7 +93,7 @@ function CheckoutBody({ cart, onClose, onPlaced, onFailed }) {
             <label><input type="radio" name="paymentMethod" value="bank" checked={form.paymentMethod === 'bank'} onChange={change} /> Chuyển khoản</label>
           </div>
         </div>
-        <div className="sum" style={{ padding: 0, border: 0 }}>
+        <div className="sum flat">
           <div className="tot"><span>Tổng cộng</span><span>{fmt(cart.total)}</span></div>
         </div>
         <p className="err" role="alert">{error}</p>

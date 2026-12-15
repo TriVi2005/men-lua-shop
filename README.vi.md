@@ -12,7 +12,7 @@ Trang bán hàng mẫu cho một xưởng gốm (không có thật). Khi cuộn 
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transaction và khóa dòng |
 | Email | Nodemailer: hộp thư thử nghiệm Ethereal hoặc máy chủ SMTP bất kỳ |
-| Test | `node:test` + Supertest (25 test) |
+| Test | `node:test` + Supertest (28 test) |
 | DevOps | Docker build nhiều bước, Docker Compose |
 
 ## Chạy dự án
@@ -28,6 +28,8 @@ npm run dev                # mở http://localhost:4100
 ```
 
 Khi sửa giao diện, mở thêm một terminal và chạy `npm run dev:client`, rồi xem ở http://localhost:5173. Trang tự cập nhật ngay khi lưu file, không cần build lại.
+
+Muốn hiện tài khoản ngân hàng của mình khi khách chọn chuyển khoản, điền `BANK_NAME`, `BANK_ACCOUNT`, `BANK_HOLDER` trong `.env`. Để trống thì trang hiện tài khoản mẫu kèm cảnh báo đừng chuyển tiền.
 
 Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100.
 
@@ -48,6 +50,7 @@ men-lua-shop/
 │   ├── middleware/rateLimit.js   Giới hạn số request
 │   ├── routes/ → controllers/ → services/
 │   ├── services/mail.service.js  Gửi email xác nhận
+│   ├── services/payment.service.js  Thông tin chuyển khoản
 │   └── db.js                  Tạo bảng, nâng cấp bảng, thêm sản phẩm mẫu
 ├── test/                      Test API
 └── Dockerfile, docker-compose.yml
@@ -69,6 +72,7 @@ Mỗi tầng ở backend chỉ làm một việc:
 
 **Giới hạn request, trong `middleware/rateLimit.js`**
 - Mỗi IP có một bộ đếm, tự đặt lại sau mỗi khoảng thời gian (thuật toán "fixed window").
+- Đặt hàng (10 lần mỗi 15 phút) và tra cứu đơn (20 lần) đếm riêng, để khách xem đơn nhiều lần vẫn đặt hàng được.
 - Vượt giới hạn thì trả `429 Too Many Requests` kèm header `Retry-After`.
 - Bộ đếm nằm trong bộ nhớ nên chỉ đúng khi chạy một server. Chạy nhiều server thì cần bộ đếm chung, ví dụ Redis.
 
@@ -93,7 +97,7 @@ Mỗi tầng ở backend chỉ làm một việc:
 | GET | `/api/products?category=Bát&q=men&sort=price_asc` | Danh sách sản phẩm. `sort`: `featured`, `price_asc`, `price_desc` |
 | GET | `/api/products/:id` | Một sản phẩm, hoặc 404 |
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
-| POST | `/api/orders` | 201 + đơn hàng vừa tạo, kèm `emailQueued`: server có thử gửi email xác nhận không |
+| POST | `/api/orders` | 201 + đơn hàng vừa tạo, kèm `emailQueued`: server có thử gửi email xác nhận không. Đơn chuyển khoản có thêm `bankTransfer` |
 | GET | `/api/orders/:code?phone=0912345678` | Đơn hàng, chỉ khi đúng cả mã và số điện thoại |
 
 Lỗi trả về dạng `{ "error": "..." }`:

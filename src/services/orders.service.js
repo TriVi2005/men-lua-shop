@@ -1,10 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { pool } from '../db.js';
 import { HttpError } from '../httpError.js';
+import { bankTransferFor } from './payment.service.js';
 
 export const FREE_SHIP_FROM = 1_000_000;
 export const SHIPPING_FEE = 30_000;
 const MAX_QTY = 20;
+const PHONE = /^0\d{9}$/;
 
 export const shippingFee = (subtotal) => (subtotal === 0 || subtotal >= FREE_SHIP_FROM ? 0 : SHIPPING_FEE);
 
@@ -19,7 +21,7 @@ function validate(body) {
   const paymentMethod = body?.paymentMethod;
 
   if (!name || name.length > 100) throw new HttpError(400, 'Họ tên là bắt buộc, tối đa 100 ký tự');
-  if (!/^0\d{9}$/.test(phone)) throw new HttpError(400, 'Số điện thoại cần đủ 10 chữ số, bắt đầu bằng 0');
+  if (!PHONE.test(phone)) throw new HttpError(400, 'Số điện thoại cần đủ 10 chữ số, bắt đầu bằng 0');
   if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new HttpError(400, 'Email không hợp lệ');
   if (address.length < 8 || address.length > 300) throw new HttpError(400, 'Địa chỉ cần từ 8 đến 300 ký tự');
   if (note.length > 500) throw new HttpError(400, 'Ghi chú tối đa 500 ký tự');
@@ -116,6 +118,7 @@ export async function createOrder(body) {
       subtotal,
       shippingFee: fee,
       total: subtotal + fee,
+      bankTransfer: bankTransferFor({ code: order.code, paymentMethod: input.paymentMethod, total: subtotal + fee }),
       createdAt: order.created_at,
     };
   } catch (err) {
@@ -129,12 +132,16 @@ export async function createOrder(body) {
 
 // Tra cứu đơn: phải đúng cả mã đơn và số điện thoại, để người khác đoán mã không xem được thông tin khách.
 export async function getOrder(code, phone) {
+  const notFound = () => new HttpError(404, 'Không tìm thấy đơn hàng với mã và số điện thoại này');
+  const cleanPhone = String(phone ?? '').replace(/\s/g, '');
+  if (!PHONE.test(cleanPhone)) throw notFound(); // chắc chắn không có đơn nào, khỏi hỏi database
+
   const { rows } = await pool.query(
     `SELECT id, code, status, customer_name, phone, email, address, note, payment_method, subtotal, shipping_fee, total, created_at
      FROM orders WHERE code = $1 AND phone = $2`,
-    [String(code).toUpperCase(), String(phone ?? '').replace(/\s/g, '')]
+    [String(code).toUpperCase(), cleanPhone]
   );
-  if (!rows.length) throw new HttpError(404, 'Không tìm thấy đơn hàng với mã và số điện thoại này');
+  if (!rows.length) throw notFound();
   const o = rows[0];
 
   const { rows: items } = await pool.query(
@@ -157,6 +164,7 @@ export async function getOrder(code, phone) {
     subtotal: o.subtotal,
     shippingFee: o.shipping_fee,
     total: o.total,
+    bankTransfer: bankTransferFor({ code: o.code, paymentMethod: o.payment_method, total: o.total }),
     createdAt: o.created_at,
   };
 }

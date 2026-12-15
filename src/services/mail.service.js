@@ -50,6 +50,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function orderEmail(order) {
   const lines = order.items.map((i) => `${i.name} x ${i.quantity}: ${money(i.lineTotal)}`);
   const pay = order.paymentMethod === 'bank' ? 'Chuyển khoản' : 'Thanh toán khi nhận hàng';
+  const b = order.bankTransfer;
+  const bankLines = b ? [
+    `Ngân hàng: ${b.bankName}`,
+    `Số tài khoản: ${b.account}`,
+    `Chủ tài khoản: ${b.holder}`,
+    `Số tiền: ${money(b.amount)}`,
+    `Nội dung: ${b.content}`,
+    ...(b.sample ? ['Đây là tài khoản mẫu, vui lòng không chuyển tiền.'] : []),
+  ] : [];
   const text = [
     `Chào ${order.customer.name},`,
     `Men Lửa đã nhận đơn ${order.code}.`,
@@ -59,6 +68,7 @@ export function orderEmail(order) {
     `Tổng cộng: ${money(order.total)}`,
     `Thanh toán: ${pay}`,
     `Giao tới: ${order.customer.address}`,
+    ...(b ? ['', 'Thông tin chuyển khoản:', ...bankLines] : []),
     '',
     `Tra cứu đơn bằng mã ${order.code} và số điện thoại đặt hàng.`,
   ].join('\n');
@@ -69,7 +79,9 @@ export function orderEmail(order) {
 <p>Phí giao hàng: ${order.shippingFee ? money(order.shippingFee) : 'Miễn phí'}<br>
 <b>Tổng cộng: ${money(order.total)}</b><br>
 Thanh toán: ${pay}<br>
-Giao tới: ${esc(order.customer.address)}</p>`;
+Giao tới: ${esc(order.customer.address)}</p>${b ? `
+<p><b>Thông tin chuyển khoản</b><br>${bankLines.map(esc).join('<br>')}</p>` : ''}
+<p>Tra cứu đơn bằng mã ${esc(order.code)} và số điện thoại đặt hàng.</p>`;
   return { subject: `Men Lửa: đã nhận đơn ${order.code}`, text, html };
 }
 

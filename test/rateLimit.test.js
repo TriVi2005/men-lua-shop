@@ -40,6 +40,32 @@ test('app: giới hạn số lần gọi API đặt hàng', async () => {
   assert.match(blocked.body.error, /thử lại sau/);
 });
 
+test('app: tra cứu đơn có giới hạn riêng, không làm hết lượt đặt hàng', async () => {
+  const one = { windowMs: 60_000, max: 1 };
+  const app = createApp({ limits: { orders: one, lookup: one } });
+  // Thiếu số điện thoại nên trả 404 ngay, không cần database.
+  assert.equal((await request(app).get('/api/orders/MLABC123')).status, 404);
+  const blocked = await request(app).get('/api/orders/MLABC123');
+  assert.equal(blocked.status, 429);
+  assert.match(blocked.body.error, /tra cứu quá nhiều lần/);
+  assert.equal((await request(app).post('/api/orders').send({})).status, 400); // vẫn còn lượt đặt hàng
+});
+
+test('email xác nhận: đơn chuyển khoản có số tài khoản và nội dung là mã đơn', () => {
+  const mail = orderEmail({
+    code: 'MLABC123', paymentMethod: 'bank', shippingFee: 0, total: 1200000,
+    customer: { name: 'Lan', address: '12 Lò Gốm' },
+    items: [{ name: 'Bình', quantity: 2, lineTotal: 1200000 }],
+    bankTransfer: { bankName: 'NH Thử', account: '123456', holder: 'A & B', amount: 1200000, content: 'MLABC123', sample: true },
+  });
+  for (const body of [mail.text, mail.html]) {
+    assert.match(body, /Số tài khoản: 123456/);
+    assert.match(body, /Nội dung: MLABC123/);
+    assert.match(body, /không chuyển tiền/);
+  }
+  assert.ok(mail.html.includes('A &#38; B'));
+});
+
 test('email xác nhận: có mã đơn, tổng tiền và thoát ký tự HTML do khách nhập', () => {
   const mail = orderEmail({
     code: 'MLABC123', paymentMethod: 'cod', shippingFee: 0, total: 1200000,

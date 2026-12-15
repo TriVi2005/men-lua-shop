@@ -18,7 +18,7 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transactions and row locks |
 | Email | Nodemailer: Ethereal test inbox or any SMTP server |
-| Tests | `node:test` + Supertest (25 API and unit tests) |
+| Tests | `node:test` + Supertest (28 API and unit tests) |
 | DevOps | Docker multi-stage build, Docker Compose |
 
 ## Features
@@ -26,8 +26,10 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 - **3D scroll scene**: pottery is generated from 2D profiles (`LatheGeometry`) with procedurally painted glazes. The camera follows the scroll position, and the product ring can be rotated by scrolling, dragging or arrow keys. There is a reduced-motion toggle, which defaults to the OS setting.
 - **Shop**: filter by category, search by name and sort by price. Filtering is done by the server. The search input is debounced, and stale requests are cancelled with `AbortController`.
 - **Cart and checkout**: the cart is stored in `localStorage` and capped by live stock. Checkout uses client-side validation, which the server repeats.
+- **Order lookup**: customers check an order with its code and phone number.
+- **Bank transfer details**: shown after checkout, in the order lookup and in the email, with the order code as the transfer reference. Without `BANK_*` settings, a clearly marked sample account is shown.
 - **Order confirmation email**: sent after the HTTP response, so a slow or failing mail server never blocks or breaks an order.
-- **Rate limiting**: 120 API requests per minute per IP, and 10 order requests per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
+- **Rate limiting**: 120 API requests per minute per IP, 10 orders and 20 order lookups per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
 
 ## Backend design notes
 
@@ -79,6 +81,8 @@ For frontend work with hot reload, run `npm run dev:client` in a second terminal
 
 With `MAIL_TRANSPORT=ethereal` (the default in `.env.example`), confirmation emails go to a free Ethereal test inbox, and the server logs a link where you can read each email.
 
+To show your own bank account, set `BANK_NAME`, `BANK_ACCOUNT` and `BANK_HOLDER` in `.env`.
+
 ## Running with Docker
 
 ```bash
@@ -100,7 +104,7 @@ The order tests create their own temporary products and delete them afterwards, 
 | GET | `/api/products?category=Bát&q=men&sort=price_asc` | Product list. All parameters are optional. `sort`: `featured`, `price_asc`, `price_desc` |
 | GET | `/api/products/:id` | One product, or 404 |
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
-| POST | `/api/orders` | 201 and the created order, plus `emailQueued`: whether a confirmation email will be attempted |
+| POST | `/api/orders` | 201 and the created order, plus `emailQueued`: whether a confirmation email will be attempted. Bank transfer orders include `bankTransfer` |
 | GET | `/api/orders/:code?phone=0912345678` | The order, only if the code and phone number match |
 
 `POST /api/orders` body:

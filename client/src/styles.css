@@ -24,15 +24,25 @@ button{cursor:pointer}
 
 /* header */
 header{position:fixed;inset:0 0 auto;z-index:20;height:64px;display:flex;align-items:center;gap:20px;padding-inline:max(5vw,16px);background:rgba(8,14,52,.92);backdrop-filter:blur(10px);color:#f2f4fb}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;margin-right:auto}
-header nav{display:flex;gap:4px}
-header nav a{padding:10px 12px;border-radius:10px;text-decoration:none;font-weight:500}
-header nav a:hover{background:rgba(255,255,255,.1)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;white-space:nowrap;margin-right:auto}
+header nav{display:flex;align-items:center;gap:4px}
+header nav a,.navBtn{padding:10px 12px;border:0;border-radius:10px;background:none;color:inherit;text-align:left;text-decoration:none;font-weight:500;line-height:1.55;white-space:nowrap}
+header nav .motionBtn{margin-left:12px}
+header nav a:hover,.navBtn:hover{background:rgba(255,255,255,.1)}
 .cartBtn{position:relative;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
 .cartBtn b{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--fire);color:#1b0a02;font-size:13px;display:grid;place-items:center}
 .cartBtn.bump{animation:bump .4s}
 @keyframes bump{40%{transform:scale(1.2)}}
-@media(max-width:720px){header nav{display:none}header{gap:10px}.motionBtn{padding:0 10px;font-size:13px}}
+.menuBtn{display:none;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;place-items:center}
+/* màn hình hẹp: menu thu vào nút ☰, mở ra thành bảng thả xuống dưới header */
+@media(max-width:1160px){
+  header{gap:10px}
+  .menuBtn{display:grid}
+  header nav{display:none}
+  header nav.open{display:flex;flex-direction:column;align-items:stretch;position:absolute;top:100%;right:0;width:min(320px,100%);max-height:calc(100svh - 64px);overflow:auto;padding:12px;background:#080e34;border-radius:0 0 0 18px;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+  header nav a,.navBtn{padding:12px 14px}
+  header nav .motionBtn{margin:8px 0 0}
+}
 
 /* 3D world: một canvas cố định phía sau, camera bay trong đó khi cuộn qua phần story và phòng trưng bày.
    Từ phần Cửa hàng trở xuống có nền đặc nên che canvas lại. */
@@ -139,7 +149,9 @@ footer p{margin:0 0 6px}
 .qty span{min-width:26px;text-align:center;font-weight:600}
 .rm{border:0;background:none;color:var(--mute);text-decoration:underline;min-height:40px;font-size:14px}
 .sum{padding:16px 20px 20px;border-top:1px solid var(--line);display:grid;gap:6px}
-.sum div{display:flex;justify-content:space-between}
+.sum div{display:flex;justify-content:space-between;gap:16px}
+.sum div>:last-child{white-space:nowrap;flex-shrink:0}
+.sum.flat{padding:0;border:0}
 .sum .tot{font-size:20px;font-weight:800}
 dialog{border:0;border-radius:24px;padding:0;width:min(860px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(5,8,30,.6)}
@@ -158,6 +170,20 @@ dialog::backdrop{background:rgba(5,8,30,.6)}
 .co textarea.field{padding:10px 14px;min-height:80px}
 .pay{display:flex;flex-wrap:wrap;gap:10px}
 .pay label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-weight:500}
+/* thông tin chuyển khoản, hộp tra cứu đơn */
+.bank{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--field)}
+.bank h3,.result h3{margin:0 0 8px}
+.bank dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;align-items:center;margin:0 0 8px}
+.bank dt{color:var(--mute)}
+.bank dd{margin:0;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;min-height:36px;overflow-wrap:anywhere}
+@media(max-width:560px){.bank dl{grid-template-columns:minmax(0,1fr);gap:0}.bank dt{font-size:14px;margin-top:6px}}
+.bank p{margin:0}
+.bank .warn{margin:0 0 10px;font-weight:600;color:light-dark(#b02a1c,#ff9d8f)}
+.copy-btn{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+.result{padding-top:0}
+.result p{margin:0}
+.status{display:inline-block;margin-left:6px;padding:2px 12px;border-radius:999px;background:var(--co);color:var(--coInk);font-size:14px}
+.linkBtn{padding:0;min-height:44px;border:0;background:none;color:inherit;text-decoration:underline}
 .err{color:#d93b2b;font-size:14px;min-height:1.2em;margin:0}
 .toast{position:fixed;z-index:40;left:50%;bottom:24px;translate:-50% 0;background:#0a1347;color:#fff;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;transition:opacity .25s,transform .25s;transform:translateY(10px);pointer-events:none}
 .toast.on{opacity:1;transform:none}

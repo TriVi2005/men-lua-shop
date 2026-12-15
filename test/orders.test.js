@@ -165,6 +165,33 @@ test('emailQueued chỉ là true khi khách có email và server đang bật g�
   }
 });
 
+test('đơn chuyển khoản có thông tin tài khoản, đơn COD thì không', async () => {
+  const KEYS = ['BANK_NAME', 'BANK_ACCOUNT', 'BANK_HOLDER'];
+  const saved = KEYS.map((k) => process.env[k]);
+  await pool.query('UPDATE products SET stock = 5 WHERE id = $1', [VASE]);
+  const items = [{ productId: VASE, quantity: 1 }];
+  try {
+    for (const k of KEYS) delete process.env[k];
+    const cod = await order(items);
+    codes.push(cod.body.code);
+    assert.equal(cod.body.bankTransfer, null);
+
+    const bank = await order(items, { paymentMethod: 'bank' });
+    codes.push(bank.body.code);
+    assert.equal(bank.body.bankTransfer.sample, true); // chưa khai báo tài khoản: phải báo là dữ liệu mẫu
+    assert.equal(bank.body.bankTransfer.amount, 630000);
+    assert.equal(bank.body.bankTransfer.content, bank.body.code);
+
+    Object.assign(process.env, { BANK_NAME: 'NH Thử', BANK_ACCOUNT: '123', BANK_HOLDER: 'NGUYEN THU' });
+    const found = await request(app).get(`/api/orders/${bank.body.code}`).query({ phone: customer.phone });
+    assert.deepEqual(found.body.bankTransfer, {
+      bankName: 'NH Thử', account: '123', holder: 'NGUYEN THU', amount: 630000, content: bank.body.code, sample: false,
+    });
+  } finally {
+    KEYS.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
+  }
+});
+
 test('tra cứu đơn cần đúng cả mã và số điện thoại', async () => {
   const ok = await request(app).get(`/api/orders/${codes[0]}`).query({ phone: customer.phone });
   assert.equal(ok.status, 200);
