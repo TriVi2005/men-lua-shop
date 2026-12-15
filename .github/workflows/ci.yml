@@ -1,0 +1,56 @@
+# GitHub tự chạy file này mỗi khi có commit mới trên main hoặc có pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read # chỉ cần đọc mã nguồn
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db: # PostgreSQL tạm cho test, tự xóa khi chạy xong
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: men_lua
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d men_lua"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/men_lua
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # giống Dockerfile
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci --ignore-scripts # bỏ postinstall, thư viện của client cài ở dòng dưới theo đúng lockfile
+      - run: npm ci --prefix client
+      - run: npm run build
+      - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build -d --wait --wait-timeout 180
+      - name: Trang chủ và API trả lời được
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors --output /dev/null http://localhost:4100/
+          curl --fail --silent --show-error http://localhost:4100/api/products/bat-sen
+      - if: failure()
+        run: docker compose logs
