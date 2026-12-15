@@ -3,6 +3,10 @@ import { fmt, fmtDate, orderStatus } from '../lib/format.js';
 // Tên nút ứng với trạng thái mà đơn sẽ chuyển sang.
 const ACTION = { confirmed: 'Xác nhận đơn', shipping: 'Bắt đầu giao', completed: 'Đã giao xong', cancelled: 'Hủy đơn' };
 
+// Đơn chuyển khoản: chỉ xác nhận sau khi đã thấy tiền trong tài khoản.
+const actionLabel = (order, status) =>
+  status === 'confirmed' && order.paymentMethod === 'bank' ? 'Đã nhận tiền, xác nhận đơn' : ACTION[status];
+
 export function OrderCard({ order: o, busy, onStatus }) {
   const c = o.customer;
   return (
@@ -31,7 +35,7 @@ export function OrderCard({ order: o, busy, onStatus }) {
       {o.nextStatuses.length > 0 && (
         <div className="admActions">
           {o.nextStatuses.map((s) => (
-            <button key={s} className={s === 'cancelled' ? 'btn ghost' : 'btn pri'} disabled={busy} onClick={() => onStatus(o, s)}>{ACTION[s]}</button>
+            <button key={s} className={s === 'cancelled' ? 'btn ghost' : 'btn pri'} disabled={busy} onClick={() => onStatus(o, s)}>{actionLabel(o, s)}</button>
           ))}
         </div>
       )}

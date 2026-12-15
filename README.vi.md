@@ -12,7 +12,7 @@ Trang bán hàng mẫu cho một xưởng gốm (không có thật). Khi cuộn 
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transaction và khóa dòng |
 | Email | Nodemailer: hộp thư thử nghiệm Ethereal hoặc máy chủ SMTP bất kỳ |
-| Test | `node:test` + Supertest (37 test) |
+| Test | `node:test` + Supertest (38 test) |
 | DevOps | Docker build nhiều bước, Docker Compose |
 
 ## Chạy dự án
@@ -31,7 +31,7 @@ Muốn quản lý đơn hàng, chạy `npm run admin:create` để đặt tên �
 
 Khi sửa giao diện, mở thêm một terminal và chạy `npm run dev:client`, rồi xem ở http://localhost:5173 (trang quản trị ở `/admin.html`). Trang tự cập nhật ngay khi lưu file, không cần build lại.
 
-Muốn hiện tài khoản ngân hàng của mình khi khách chọn chuyển khoản, điền `BANK_NAME`, `BANK_ACCOUNT`, `BANK_HOLDER` trong `.env`. Để trống thì trang hiện tài khoản mẫu kèm cảnh báo đừng chuyển tiền.
+Muốn hiện tài khoản ngân hàng của mình khi khách chọn chuyển khoản, điền `BANK_NAME`, `BANK_BIN` (mã ngân hàng 6 số, để tạo mã QR), `BANK_ACCOUNT`, `BANK_HOLDER` trong `.env`. Mã của các ngân hàng phổ biến có trong `.env.example`. Trang không tự biết tiền đã về: hãy xem tài khoản ngân hàng, rồi xác nhận đơn ở `/admin`. Để trống thì trang hiện tài khoản mẫu kèm cảnh báo đừng chuyển tiền.
 
 Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100. Tạo người quản trị: `docker compose exec app npm run admin:create`.
 
@@ -57,6 +57,7 @@ men-lua-shop/
 │   ├── services/adminOrders.service.js  Danh sách đơn, đổi trạng thái
 │   ├── services/mail.service.js  Gửi email xác nhận
 │   ├── services/payment.service.js  Thông tin chuyển khoản
+│   ├── services/vietqr.js     Tạo nội dung mã VietQR
 │   └── db.js                  Tạo bảng, nâng cấp bảng, thêm sản phẩm mẫu
 ├── test/                      Test API
 └── Dockerfile, docker-compose.yml
@@ -75,6 +76,12 @@ Mỗi tầng ở backend chỉ làm một việc:
 - **`SELECT ... FOR UPDATE`** khóa các dòng sản phẩm. Hai người cùng mua món cuối thì người sau phải đợi người trước xong, nên không bán quá số hàng. Khóa theo thứ tự id để tránh deadlock.
 - **Lưu tên và giá lúc mua** trong `order_items`, để đổi giá sau này không làm sai đơn cũ.
 - **Tra cứu đơn cần cả số điện thoại**, để đoán được mã đơn cũng không xem được địa chỉ khách.
+
+**Mã VietQR, trong `vietqr.js`**
+- Tự tạo theo chuẩn EMVCo của NAPAS: mỗi trường gồm mã, độ dài và giá trị, cuối cùng là mã kiểm tra CRC-16.
+- Không gọi dịch vụ tạo QR bên ngoài, nên thông tin đơn hàng không gửi cho bên thứ ba và không phụ thuộc mạng.
+- Thông tin ngân hàng sai định dạng thì không tạo mã: thà không có QR còn hơn QR sai.
+- Đơn đã xác nhận thì không hiện tài khoản nữa, để khách không chuyển tiền lần hai.
 
 **Giới hạn request, trong `middleware/rateLimit.js`**
 - Mỗi IP có một bộ đếm, tự đặt lại sau mỗi khoảng thời gian (thuật toán "fixed window").

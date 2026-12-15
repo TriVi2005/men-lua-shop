@@ -29,6 +29,7 @@ services:
       DATABASE_URL: postgres://postgres:postgres@db:5432/men_lua
       MAIL_TRANSPORT: ${MAIL_TRANSPORT:-none}
       BANK_NAME: ${BANK_NAME:-} # để trống thì trang hiện tài khoản mẫu
+      BANK_BIN: ${BANK_BIN:-}
       BANK_ACCOUNT: ${BANK_ACCOUNT:-}
       BANK_HOLDER: ${BANK_HOLDER:-}
     depends_on:
