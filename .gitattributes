@@ -1,0 +1,2 @@
+# Script shell phải xuống dòng kiểu Linux, nếu không sẽ lỗi khi chạy trong Docker.
+*.sh text eol=lf

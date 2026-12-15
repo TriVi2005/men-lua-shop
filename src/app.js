@@ -24,7 +24,7 @@ export function createApp({ limits = DEFAULT_LIMITS, notify = sendOrderConfirmat
   const app = express();
   const limiter = (group, message) => (limits ? rateLimit({ ...DEFAULT_LIMITS[group], ...limits[group], message }) : null);
 
-  // Khi chạy sau proxy (Nginx, Render...) thì req.ip là IP của proxy; đặt TRUST_PROXY=1 để lấy IP thật của khách.
+  // Khi chạy sau proxy (Nginx, Render...) thì req.ip là IP của proxy; đặt TRUST_PROXY là số lớp proxy để lấy IP thật của khách.
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
   app.use(express.json({ limit: '20kb' }));

@@ -1,0 +1,36 @@
+# Cấu hình để Render tạo sẵn trang web và database (Blueprint): https://render.com/docs/blueprint-spec
+# Gói miễn phí: trang ngủ sau 15 phút không có người xem, database hết hạn sau 30 ngày.
+databases:
+  - name: menlua-db
+    plan: free
+    region: singapore
+    databaseName: men_lua
+    postgresMajorVersion: "18"
+    ipAllowList: [] # chỉ trang web kết nối được, không mở database ra internet
+
+services:
+  - type: web
+    name: menlua # địa chỉ: https://menlua.onrender.com
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerCommand: sh scripts/start.sh
+    healthCheckPath: /api/shipping
+    autoDeployTrigger: checksPass # code mới trên main chỉ được đưa lên khi CI xanh
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: menlua-db
+          property: connectionString
+      # Request đi qua 3 proxy (Cloudflare và 2 lớp của Render). Đặt sai thì mọi khách bị tính chung một IP.
+      - key: TRUST_PROXY
+        value: "3"
+      # Gói miễn phí chặn các cổng SMTP, nên không gửi được email.
+      - key: MAIL_TRANSPORT
+        value: none
+      # sync: false: Render hỏi giá trị lúc tạo, không lưu trong repo.
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Không khai báo BANK_*: trang công khai hiện tài khoản mẫu kèm cảnh báo đừng chuyển tiền.

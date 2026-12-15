@@ -100,6 +100,12 @@ docker compose up --build   # app + PostgreSQL, http://localhost:4100
 docker compose exec app npm run admin:create   # in a second terminal, to create an admin
 ```
 
+## Deploying to Render
+
+`render.yaml` describes the web service and its PostgreSQL database. In the Render dashboard choose **New → Blueprint**, pick this repository, and enter an admin username and password when asked. After that, Render deploys `main` each time CI passes.
+
+On the free plan the site sleeps after 15 minutes without visitors, the database expires after 30 days, and SMTP is blocked, so confirmation emails are turned off.
+
 ## Tests
 
 ```bash

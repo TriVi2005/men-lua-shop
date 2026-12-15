@@ -35,6 +35,8 @@ Muốn hiện tài khoản ngân hàng của mình khi khách chọn chuyển kh
 
 Chạy bằng Docker (cần cài Docker Desktop): `docker compose up --build`, rồi mở http://localhost:4100. Tạo người quản trị: `docker compose exec app npm run admin:create`.
 
+Đưa lên mạng bằng Render: file `render.yaml` mô tả sẵn trang web và database. Trong Render chọn **New → Blueprint**, chọn repo này, rồi nhập tên đăng nhập và mật khẩu quản trị khi được hỏi. Sau đó mỗi lần `main` có code mới và CI xanh thì Render tự cập nhật trang. Gói miễn phí có giới hạn: trang ngủ sau 15 phút không có người xem, database hết hạn sau 30 ngày, và không gửi được email.
+
 Chạy test: `npm test`.
 
 ## Cấu trúc
