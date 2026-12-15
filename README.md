@@ -18,7 +18,7 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 | Backend | Node.js, Express 5, REST API (route → controller → service) |
 | Database | PostgreSQL (`pg`), transactions and row locks |
 | Email | Nodemailer: Ethereal test inbox or any SMTP server |
-| Tests | `node:test` + Supertest (28 API and unit tests) |
+| Tests | `node:test` + Supertest (37 API and unit tests) |
 | DevOps | Docker multi-stage build, Docker Compose |
 
 ## Features
@@ -28,8 +28,9 @@ A full-stack e-commerce demo for a (fictional) Vietnamese pottery workshop. Scro
 - **Cart and checkout**: the cart is stored in `localStorage` and capped by live stock. Checkout uses client-side validation, which the server repeats.
 - **Order lookup**: customers check an order with its code and phone number.
 - **Bank transfer details**: shown after checkout, in the order lookup and in the email, with the order code as the transfer reference. Without `BANK_*` settings, a clearly marked sample account is shown.
+- **Order management** at `/admin`: password login, orders filtered by status, and status changes. Cancelling an order returns its items to stock.
 - **Order confirmation email**: sent after the HTTP response, so a slow or failing mail server never blocks or breaks an order.
-- **Rate limiting**: 120 API requests per minute per IP, 10 orders and 20 order lookups per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
+- **Rate limiting**: 120 API requests per minute per IP, 10 orders, 20 order lookups and 10 admin logins per 15 minutes. Over the limit, the API answers `429` with a `Retry-After` header.
 
 ## Backend design notes
 
@@ -40,6 +41,8 @@ Most of the business logic is in `src/services/orders.service.js`:
 - **Row locks prevent overselling.** `SELECT … FOR UPDATE` makes a second buyer of the last item wait until the first one commits, and then the second buyer sees that the stock is gone. Rows are locked in id order to avoid deadlocks.
 - **Price snapshot.** `order_items` stores the name and unit price at purchase time, so later price changes do not alter old orders.
 - **Order lookup needs the phone number too**, so guessing an order code does not expose a customer's address.
+- **Admin sessions.** Passwords are hashed with scrypt and a random salt. The session token lives in an `HttpOnly`, `SameSite=Strict` cookie, and the database stores only its SHA-256 hash, so sessions can be revoked and a database leak does not expose them.
+- **Order status is a state machine.** `pending → confirmed → shipping → completed`, and any unfinished order can be cancelled. The order row is locked during a change, so two admins cancelling at once return the stock only once.
 - **Testable app factory.** `createApp({ limits, notify })` lets tests turn off rate limits and replace the mailer with a stub.
 
 ## Project structure
@@ -49,12 +52,13 @@ men-lua-shop/
 ├── client/                    React app (Vite)
 │   └── src/
 │       ├── App.jsx            Shared state: products, cart, filters, dialogs
+│       ├── admin/             Order management page (separate entry, admin.html)
 │       ├── components/        Header, Story, Gallery, Shop, ProductCard, CartDrawer, Checkout...
 │       ├── hooks/             useCart, useMotion, useToast
 │       └── world/createWorld.js   Three.js scene (framework-free, with dispose())
 ├── src/                       Express API
 │   ├── app.js                 createApp(): middleware, routes, error handler
-│   ├── middleware/rateLimit.js
+│   ├── middleware/            rateLimit, requireAdmin
 │   ├── routes/ → controllers/ → services/
 │   ├── db.js                  Schema, migrations, seed data
 │   └── data/products.js       Seed products
@@ -77,7 +81,13 @@ npm run dev               # http://localhost:4100
 
 Tables and seed products are created automatically on startup.
 
-For frontend work with hot reload, run `npm run dev:client` in a second terminal and open http://localhost:5173. Vite forwards `/api` and `/images` to the Express server.
+To manage orders, create an admin (it asks for a username and password), then open http://localhost:4100/admin. Run the command again to change the password.
+
+```bash
+npm run admin:create
+```
+
+For frontend work with hot reload, run `npm run dev:client` in a second terminal and open http://localhost:5173 (the admin page is at `/admin.html`). Vite forwards `/api` and `/images` to the Express server.
 
 With `MAIL_TRANSPORT=ethereal` (the default in `.env.example`), confirmation emails go to a free Ethereal test inbox, and the server logs a link where you can read each email.
 
@@ -87,6 +97,7 @@ To show your own bank account, set `BANK_NAME`, `BANK_ACCOUNT` and `BANK_HOLDER`
 
 ```bash
 docker compose up --build   # app + PostgreSQL, http://localhost:4100
+docker compose exec app npm run admin:create   # in a second terminal, to create an admin
 ```
 
 ## Tests
@@ -106,6 +117,13 @@ The order tests create their own temporary products and delete them afterwards, 
 | GET | `/api/shipping` | `{ freeShipFrom, shippingFee }` |
 | POST | `/api/orders` | 201 and the created order, plus `emailQueued`: whether a confirmation email will be attempted. Bank transfer orders include `bankTransfer` |
 | GET | `/api/orders/:code?phone=0912345678` | The order, only if the code and phone number match |
+| POST | `/api/admin/login` | Sets the session cookie. Body: `{ "username", "password" }` |
+| POST | `/api/admin/logout` | 204 and ends the session |
+| GET | `/api/admin/me` | The signed-in admin |
+| GET | `/api/admin/orders?status=pending&page=1` | 20 orders per page, newest first, with the number of orders per status |
+| PATCH | `/api/admin/orders/:code` | Changes the status. Body: `{ "status": "confirmed" }` |
+
+Every `/api/admin` route except login needs the session cookie.
 
 `POST /api/orders` body:
 
@@ -122,8 +140,9 @@ Errors are returned as `{ "error": "..." }`:
 | Status | Meaning |
 |---|---|
 | 400 | Invalid input |
+| 401 | Not signed in, or wrong username or password |
 | 404 | Not found |
-| 409 | Not enough stock |
+| 409 | Not enough stock, or the order cannot move to that status |
 | 413 | Request body over 20 KB |
 | 429 | Too many requests |
 | 500 | Server error |

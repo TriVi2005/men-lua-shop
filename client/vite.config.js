@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 // /api và /images sang server Express ở cổng 4100. Nhờ vậy trình duyệt chỉ thấy một địa chỉ, không cần CORS.
 export default defineConfig({
   plugins: [react()],
+  // Hai trang riêng: cửa hàng (index.html) và quản trị (admin.html).
+  build: { rolldownOptions: { input: ['index.html', 'admin.html'] } },
   server: {
     port: 5173,
     proxy: {

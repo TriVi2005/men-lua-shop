@@ -130,25 +130,11 @@ export async function createOrder(body) {
   }
 }
 
-// Tra cứu đơn: phải đúng cả mã đơn và số điện thoại, để người khác đoán mã không xem được thông tin khách.
-export async function getOrder(code, phone) {
-  const notFound = () => new HttpError(404, 'Không tìm thấy đơn hàng với mã và số điện thoại này');
-  const cleanPhone = String(phone ?? '').replace(/\s/g, '');
-  if (!PHONE.test(cleanPhone)) throw notFound(); // chắc chắn không có đơn nào, khỏi hỏi database
+export const ORDER_COLUMNS =
+  'id, code, status, customer_name, phone, email, address, note, payment_method, subtotal, shipping_fee, total, created_at';
 
-  const { rows } = await pool.query(
-    `SELECT id, code, status, customer_name, phone, email, address, note, payment_method, subtotal, shipping_fee, total, created_at
-     FROM orders WHERE code = $1 AND phone = $2`,
-    [String(code).toUpperCase(), cleanPhone]
-  );
-  if (!rows.length) throw notFound();
-  const o = rows[0];
-
-  const { rows: items } = await pool.query(
-    'SELECT product_id, name, unit_price, quantity FROM order_items WHERE order_id = $1 ORDER BY id',
-    [o.id]
-  );
-
+// Đổi dòng trong database thành đơn hàng trả về cho client. Dùng chung cho tra cứu đơn và trang quản trị.
+export function toOrder(o, items) {
   return {
     code: o.code,
     status: o.status,
@@ -164,7 +150,29 @@ export async function getOrder(code, phone) {
     subtotal: o.subtotal,
     shippingFee: o.shipping_fee,
     total: o.total,
-    bankTransfer: bankTransferFor({ code: o.code, paymentMethod: o.payment_method, total: o.total }),
+    // Đơn đã hủy thì không hiện tài khoản nữa, để khách không chuyển tiền nhầm.
+    bankTransfer: o.status === 'cancelled' ? null : bankTransferFor({ code: o.code, paymentMethod: o.payment_method, total: o.total }),
     createdAt: o.created_at,
   };
+}
+
+// Tra cứu đơn: phải đúng cả mã đơn và số điện thoại, để người khác đoán mã không xem được thông tin khách.
+export async function getOrder(code, phone) {
+  const notFound = () => new HttpError(404, 'Không tìm thấy đơn hàng với mã và số điện thoại này');
+  const cleanPhone = String(phone ?? '').replace(/\s/g, '');
+  if (!PHONE.test(cleanPhone)) throw notFound(); // chắc chắn không có đơn nào, khỏi hỏi database
+
+  const { rows } = await pool.query(
+    `SELECT ${ORDER_COLUMNS} FROM orders WHERE code = $1 AND phone = $2`,
+    [String(code).toUpperCase(), cleanPhone]
+  );
+  if (!rows.length) throw notFound();
+  const o = rows[0];
+
+  const { rows: items } = await pool.query(
+    'SELECT product_id, name, unit_price, quantity FROM order_items WHERE order_id = $1 ORDER BY id',
+    [o.id]
+  );
+
+  return toOrder(o, items);
 }
